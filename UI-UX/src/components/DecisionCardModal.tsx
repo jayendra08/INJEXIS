@@ -104,39 +104,39 @@ export const DecisionCardModal: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               <button
                 onClick={() => resolveDecisionCard('reject_change')}
-                className="sl-btn !h-auto !py-3 !px-3.5 flex-col items-start text-left"
+                className="sl-btn !h-auto !py-3 !px-4 !flex-col !items-stretch !justify-between text-left gap-1.5"
               >
-                <div className="flex items-center justify-between w-full">
-                  <span>Reject Change</span>
-                  <CheckCircle className="w-3.5 h-3.5" />
+                <div className="flex items-center justify-between w-full gap-2">
+                  <span className="font-bold text-xs uppercase tracking-wider">Reject Change</span>
+                  <CheckCircle className="w-4 h-4 shrink-0" />
                 </div>
-                <span className="text-[10px] font-normal normal-case tracking-normal opacity-90">
+                <span className="text-[11px] font-normal normal-case tracking-normal leading-snug opacity-95 block">
                   Use registered bank via Safe Continuation (Recommended)
                 </span>
               </button>
 
               <button
                 onClick={() => resolveDecisionCard('request_verification')}
-                className="sl-ghost !h-auto !py-3 !px-3.5 flex-col items-start text-left"
+                className="sl-ghost !h-auto !py-3 !px-4 !flex-col !items-stretch !justify-between text-left gap-1.5"
               >
-                <div className="flex items-center justify-between w-full">
-                  <span>Verify Phone</span>
-                  <PhoneCall className="w-3.5 h-3.5" />
+                <div className="flex items-center justify-between w-full gap-2">
+                  <span className="font-bold text-xs uppercase tracking-wider">Verify Phone</span>
+                  <PhoneCall className="w-4 h-4 shrink-0" />
                 </div>
-                <span className="text-[10px] font-normal normal-case tracking-normal opacity-80">
+                <span className="text-[11px] font-normal normal-case tracking-normal leading-snug opacity-80 block">
                   Hold &amp; call +44 20 7946 0912
                 </span>
               </button>
 
               <button
                 onClick={() => resolveDecisionCard('authorize_exception')}
-                className="sl-ghost !h-auto !py-3 !px-3.5 flex-col items-start text-left !border-[var(--sl-danger)] !text-[var(--sl-danger)] hover:!bg-[var(--sl-danger)] hover:!text-[var(--sl-paper)]"
+                className="sl-ghost !h-auto !py-3 !px-4 !flex-col !items-stretch !justify-between text-left gap-1.5 !border-[var(--sl-danger)] !text-[var(--sl-danger)] hover:!bg-[var(--sl-danger)] hover:!text-[var(--sl-paper)]"
               >
-                <div className="flex items-center justify-between w-full">
-                  <span>Authorize</span>
-                  <XCircle className="w-3.5 h-3.5" />
+                <div className="flex items-center justify-between w-full gap-2">
+                  <span className="font-bold text-xs uppercase tracking-wider">Authorize</span>
+                  <XCircle className="w-4 h-4 shrink-0" />
                 </div>
-                <span className="text-[10px] font-normal normal-case tracking-normal opacity-85">
+                <span className="text-[11px] font-normal normal-case tracking-normal leading-snug opacity-85 block">
                   One-time hash-bound override
                 </span>
               </button>
