@@ -150,50 +150,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         </div>
       </div>
 
-      {/* Row 2: Scenario Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 bg-[var(--sl-cell)] text-xs">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <span className="sl-label shrink-0">Scenario:</span>
-          <select
-            value={activeScenarioId}
-            onChange={(e) => setScenario(e.target.value as ScenarioId)}
-            disabled={isRunning}
-            className="bg-[var(--sl-paper)] text-[var(--sl-ink)] text-xs font-semibold px-2.5 py-1 border border-[var(--sl-line)] focus:outline-none focus:border-[var(--sl-accent)] cursor-pointer disabled:opacity-50"
-          >
-            {SCENARIOS.map((sc) => (
-              <option key={sc.id} value={sc.id}>
-                {sc.name}
-              </option>
-            ))}
-          </select>
-          <span className="hidden lg:inline text-xs text-[var(--sl-soft)] truncate ml-2">
-            {activeScenario?.headline}
-          </span>
-        </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={toggleDetectorBypass}
-            className={`px-2.5 py-1 text-[10.5px] uppercase tracking-wider font-semibold border flex items-center gap-1.5 transition-colors ${
-              detectorBypass
-                ? 'bg-[var(--sl-accent)] text-[var(--sl-on-accent)] border-[var(--sl-accent)]'
-                : 'bg-[var(--sl-paper)] text-[var(--sl-soft)] border-[var(--sl-line)] hover:text-[var(--sl-ink)]'
-            }`}
-          >
-            <Sliders className="w-3 h-3" />
-            <span>Bypass: {detectorBypass ? 'ON' : 'OFF'}</span>
-          </button>
-
-          <button
-            onClick={resetPipeline}
-            disabled={isRunning}
-            className="px-2.5 py-1 text-[10.5px] uppercase tracking-wider font-semibold border border-[var(--sl-line)] bg-[var(--sl-paper)] text-[var(--sl-soft)] hover:text-[var(--sl-ink)] flex items-center gap-1 disabled:opacity-40"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Reset</span>
-          </button>
-        </div>
-      </div>
 
       {/* Mobile View Switcher */}
       <div className="flex md:hidden border-t border-[var(--sl-line)] overflow-x-auto">
