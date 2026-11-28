@@ -6,7 +6,7 @@ Project repository for **InvoiceGuard** — Autonomous AI Invoice Processing Sec
 
 ```
 INJEXIS/
-├── UI_UX/        # Full standalone Frontend / UI/UX application (React 19, Rsbuild, Tailwind 4)
+├── UI-UX/        # Full standalone Frontend / UI/UX application (React 19, Rsbuild, Tailwind 4)
 ├── backend/      # Backend services & agent pipelines (for backend team)
 └── docs/         # Architecture specifications & system design diagrams
 ```
@@ -15,13 +15,13 @@ INJEXIS/
 
 ## 🎨 Frontend / UI-UX Development
 
-The complete frontend application is isolated inside [`UI_UX/`](./UI_UX/).
+The complete frontend application is isolated inside [`UI-UX/`](./UI-UX/).
 
 ```bash
-cd UI_UX
+cd UI-UX
 npm install
 npm run dev
 ```
 
 Visit [http://localhost:3000](http://localhost:3000) for the live dashboard.
-See [`UI_UX/README.md`](./UI_UX/README.md) for full design system and component details.
+See [`UI-UX/README.md`](./UI-UX/README.md) for full design system and component details.

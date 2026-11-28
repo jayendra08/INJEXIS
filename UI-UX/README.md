@@ -5,7 +5,7 @@ Self-contained frontend application for the **InvoiceGuard Security Harness**.
 ## 🚀 Quick Start for Teammates
 
 ```bash
-cd UI_UX
+cd UI-UX
 npm install
 npm run dev
 ```
@@ -25,7 +25,7 @@ npm run dev
 ## 📂 Source Structure
 
 ```
-UI_UX/
+UI-UX/
 ├── index.html              # HTML shell
 ├── package.json            # Frontend dependencies & scripts
 ├── rsbuild.config.ts       # Rsbuild bundler config
