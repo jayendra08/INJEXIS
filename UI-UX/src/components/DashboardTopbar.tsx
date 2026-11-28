@@ -55,28 +55,29 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
       {/* Row 1: Brand + Tabs + Primary Actions */}
       <div className="flex flex-wrap items-center justify-between gap-4 px-5 min-h-[72px] py-3">
         <div className="flex items-center gap-6">
-          <div className="flex items-center gap-3">
-            <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-3.5 group select-none">
+            <div className="relative w-11 h-11 flex items-center justify-center shrink-0">
+              <div className="absolute inset-0 rounded-full nc-glow opacity-60 group-hover:opacity-100 transition-opacity duration-300" />
               <img
                 src="/injexis-logo.png"
                 alt="INJEXIS Logo"
-                className="w-full h-full object-contain"
+                className="relative w-full h-full object-contain drop-shadow-[0_0_10px_rgba(240,101,74,0.3)] transition-transform duration-300 group-hover:scale-105"
                 onError={(e) => {
                   (e.target as HTMLImageElement).src = './injexis-logo.png';
                 }}
               />
             </div>
 
-            <div className="flex flex-col">
+            <div className="flex flex-col justify-center gap-1">
+              <span className="font-display text-[26px] font-[760] leading-[0.95] tracking-[0.03em] text-[var(--sl-ink)]">
+                IN<span className="text-[var(--sl-accent)]">JEXIS</span>
+              </span>
               <div className="flex items-center gap-1.5">
-                <span className="sl-sq" />
-                <span className="sl-label block text-[10px] leading-tight">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--sl-accent)] shrink-0" />
+                <span className="sl-label block !text-[9.5px] !tracking-[0.14em] leading-none">
                   AI Security Runtime
                 </span>
               </div>
-              <span className="font-display text-2xl leading-none mt-0.5 tracking-[-0.03em] text-[var(--sl-ink)]">
-                <span className="font-[280]">INJEXIS</span>
-              </span>
             </div>
           </div>
 

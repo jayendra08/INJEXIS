@@ -133,8 +133,8 @@ export const App: React.FC = () => {
               <span className="sl-label">AI Security Runtime // INJEXIS</span>
             </div>
             <h1 className="font-display text-4xl sm:text-5xl xl:text-6xl tracking-[-0.03em] leading-[0.98] text-[var(--sl-ink)] nc-rise">
-              <span className="block font-[230]">Zero-trust</span>
-              <span className="block font-[760]">invoice runtime.</span>
+              <span className="block font-[230]">Invoices in.</span>
+              <span className="block font-[760]">Injections out.</span>
             </h1>
             <p className="text-sm sm:text-base text-[var(--sl-soft)] leading-relaxed max-w-2xl">
               Every inbound vendor PDF is isolated in a read-only container, scanned by Prompt Guard 2, and verified against ERP records before execution.

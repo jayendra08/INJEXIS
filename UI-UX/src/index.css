@@ -77,6 +77,7 @@
     --sl-warn: #d97706;
     --sl-font: var(--font-2);
     --sl-display: var(--font-1);
+    --sl-radius: 3px;
   }
 
   [data-theme="dark"] {
@@ -189,7 +190,7 @@
   height: 40px;
   padding: 0 14px;
   border: 1px solid var(--sl-ink);
-  border-radius: 0;
+  border-radius: var(--sl-radius);
   background: var(--sl-ink);
   color: var(--sl-paper);
   font-family: var(--font-2);
@@ -453,7 +454,7 @@ details[open] .nc-faq-sign::after {
   min-height: 40px;
   padding: 0 20px;
   border: 1px solid var(--sl-ink);
-  border-radius: 0;
+  border-radius: var(--sl-radius);
   background: var(--sl-ink);
   color: var(--sl-paper);
   font-family: var(--font-2);
@@ -503,7 +504,7 @@ details[open] .nc-faq-sign::after {
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--sl-line);
-  border-radius: 0;
+  border-radius: var(--sl-radius);
   background: transparent;
   color: var(--sl-ink);
   font-family: var(--font-2);
@@ -535,7 +536,7 @@ details[open] .nc-faq-sign::after {
   padding: 8px 0;
   border: 0;
   border-bottom: 1px solid var(--sl-line);
-  border-radius: 0;
+  border-radius: var(--sl-radius) var(--sl-radius) 0 0;
   background: transparent;
   color: var(--sl-ink);
   font-family: var(--font-2);
