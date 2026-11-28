@@ -160,7 +160,7 @@ export const App: React.FC = () => {
 
         {/* Minimal Footer */}
         <footer className="border-t border-[var(--sl-line)] px-5 py-3.5 bg-[var(--sl-cell)] flex flex-wrap items-center justify-between gap-2 text-xs uppercase tracking-wider text-[var(--sl-muted)]">
-          <span className="font-semibold">InvoiceGuard // Security Harness MVP</span>
+          <span className="font-semibold">INJEXIS // AI Security Runtime</span>
           <span>Simulated Drafts Only • No Real Payments</span>
         </footer>
       </div>

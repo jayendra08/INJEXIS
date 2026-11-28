@@ -55,13 +55,36 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-[var(--sl-line)]">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-            <span className="w-2.5 h-2.5 bg-[var(--sl-accent)] shrink-0" />
+            {/* Custom High-Tech Cyber Security Logo */}
+            <div className="relative w-9 h-9 flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 36 36" fill="none" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                {/* Hexagonal Outer Frame */}
+                <polygon
+                  points="18,2 32,9 32,27 18,34 4,27 4,9"
+                  stroke="var(--sl-line)"
+                  strokeWidth="1.5"
+                  className="fill-[var(--sl-cell)]"
+                />
+                {/* Accent Inner Shield Chamfer */}
+                <polygon
+                  points="18,6 28,11.5 28,24.5 18,29.5 8,24.5 8,11.5"
+                  fill="none"
+                  stroke="var(--sl-accent)"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 2"
+                />
+                {/* Central Security Nexus Core */}
+                <polygon points="18,11 23,14 23,22 18,25 13,22 13,14" fill="var(--sl-accent)" />
+                <circle cx="18" cy="18" r="2.2" fill="var(--sl-paper)" />
+              </svg>
+            </div>
+
             <div>
-              <span className="sl-label block text-xs tracking-widest text-[var(--sl-muted)] leading-tight">
-                INJEXIS
+              <span className="sl-label block text-[10px] tracking-widest text-[var(--sl-accent)] font-bold leading-tight">
+                AI SECURITY RUNTIME
               </span>
               <span className="text-xl sm:text-2xl font-black tracking-tight uppercase text-[var(--sl-ink)] block leading-none mt-0.5">
-                INVOICEGUARD
+                INJEXIS
               </span>
             </div>
           </div>
