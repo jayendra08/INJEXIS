@@ -56,27 +56,15 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
             {/* Custom High-Tech Cyber Security Logo */}
-            <div className="relative w-9 h-9 flex items-center justify-center shrink-0">
-              <svg viewBox="0 0 36 36" fill="none" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
-                {/* Hexagonal Outer Frame */}
-                <polygon
-                  points="18,2 32,9 32,27 18,34 4,27 4,9"
-                  stroke="var(--sl-line)"
-                  strokeWidth="1.5"
-                  className="fill-[var(--sl-cell)]"
-                />
-                {/* Accent Inner Shield Chamfer */}
-                <polygon
-                  points="18,6 28,11.5 28,24.5 18,29.5 8,24.5 8,11.5"
-                  fill="none"
-                  stroke="var(--sl-accent)"
-                  strokeWidth="1.5"
-                  strokeDasharray="4 2"
-                />
-                {/* Central Security Nexus Core */}
-                <polygon points="18,11 23,14 23,22 18,25 13,22 13,14" fill="var(--sl-accent)" />
-                <circle cx="18" cy="18" r="2.2" fill="var(--sl-paper)" />
-              </svg>
+            <div className="relative w-10 h-10 flex items-center justify-center shrink-0 rounded-lg overflow-hidden border border-[var(--sl-accent)]/40 shadow-[0_0_12px_rgba(255,106,26,0.3)] bg-black">
+              <img
+                src="/injexis-logo.png"
+                alt="INJEXIS Logo"
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = './injexis-logo.png';
+                }}
+              />
             </div>
 
             <div>
