@@ -43,10 +43,10 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   const hasPendingDecision = activeDecisionCard?.status === 'awaiting_approval';
 
   const tabs: { id: NavTab; label: string; badge?: string | number; alert?: boolean }[] = [
-    { id: 'pipeline', label: '01 Pipeline', badge: hasPendingDecision ? 'HOLD' : undefined, alert: hasPendingDecision },
-    { id: 'quarantine', label: '02 Quarantine', badge: isQuarantined ? '!' : undefined, alert: isQuarantined },
-    { id: 'vendors', label: '03 Vendors', badge: 3 },
-    { id: 'audit', label: '04 Drafts & Audit', badge: drafts.length || undefined },
+    { id: 'pipeline', label: 'Pipeline', badge: hasPendingDecision ? 'HOLD' : undefined, alert: hasPendingDecision },
+    { id: 'quarantine', label: 'Quarantine', badge: isQuarantined ? '!' : undefined, alert: isQuarantined },
+    { id: 'vendors', label: 'Vendors', badge: 3 },
+    { id: 'audit', label: 'Drafts & Audit', badge: drafts.length || undefined },
   ];
 
   return (
@@ -73,7 +73,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 <button
                   key={t.id}
                   onClick={() => onSelectTab(t.id)}
-                  className={`px-3.5 py-1.5 text-xs uppercase tracking-wider font-semibold transition-colors flex items-center gap-1.5 border ${
+                  className={`px-4 py-2 text-sm uppercase tracking-wider font-bold transition-colors flex items-center gap-2 border ${
                     active
                       ? 'bg-[var(--sl-cell)] text-[var(--sl-ink)] border-[var(--sl-line)]'
                       : 'border-transparent text-[var(--sl-muted)] hover:text-[var(--sl-ink)]'
@@ -82,7 +82,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   <span>{t.label}</span>
                   {t.badge !== undefined && (
                     <span
-                      className={`px-1.5 py-0.5 text-[9px] font-bold ${
+                      className={`px-1.5 py-0.5 text-[10px] font-bold ${
                         t.alert
                           ? 'bg-[var(--sl-accent)] text-[var(--sl-on-accent)]'
                           : 'bg-[var(--sl-faint)] text-[var(--sl-soft)]'
@@ -190,7 +190,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           <button
             key={t.id}
             onClick={() => onSelectTab(t.id)}
-            className={`flex-1 py-2 px-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap border-r last:border-r-0 border-[var(--sl-line)] ${
+            className={`flex-1 py-2.5 px-3 text-xs uppercase tracking-wider font-bold whitespace-nowrap border-r last:border-r-0 border-[var(--sl-line)] ${
               activeTab === t.id ? 'bg-[var(--sl-cell)] text-[var(--sl-ink)]' : 'text-[var(--sl-muted)]'
             }`}
           >
