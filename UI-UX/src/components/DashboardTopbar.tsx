@@ -56,7 +56,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
             {/* Custom High-Tech Cyber Security Logo */}
-            <div className="relative w-10 h-10 flex items-center justify-center shrink-0 rounded-lg overflow-hidden border border-[var(--sl-accent)]/40 shadow-[0_0_12px_rgba(255,106,26,0.3)] bg-black">
+            <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
               <img
                 src="/injexis-logo.png"
                 alt="INJEXIS Logo"
