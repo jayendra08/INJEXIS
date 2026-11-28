@@ -50,11 +50,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
 
   const tabs: { id: NavTab; label: string; badge?: string | number; alert?: boolean }[] = [
     { id: 'pipeline', label: 'Pipeline', badge: hasPendingDecision ? 'HOLD' : undefined, alert: hasPendingDecision },
-<<<<<<< HEAD
     { id: 'quarantine', label: 'Quarantine', badge: isQuarantined || hasLiveReview ? '!' : undefined, alert: isQuarantined || hasLiveReview },
-=======
-    { id: 'quarantine', label: 'Quarantine', badge: isQuarantined ? '!' : undefined, alert: isQuarantined },
->>>>>>> ac1f8550b18458e7ef8e302d44e0eecf4bdfc2f9
     { id: 'vendors', label: 'Vendors', badge: 3 },
     { id: 'audit', label: 'Drafts & Audit', badge: drafts.length || undefined },
   ];
@@ -65,24 +61,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-[var(--sl-line)]">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-<<<<<<< HEAD
             <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
               <img src="/injexis-logo.png" alt="INJEXIS logo" className="w-full h-full object-cover" onError={(event) => { event.currentTarget.src = './injexis-logo.png'; }} />
             </div>
-=======
-            {/* Custom High-Tech Cyber Security Logo */}
-            <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
-              <img
-                src="/injexis-logo.png"
-                alt="INJEXIS Logo"
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = './injexis-logo.png';
-                }}
-              />
-            </div>
-
->>>>>>> ac1f8550b18458e7ef8e302d44e0eecf4bdfc2f9
             <div>
               <span className="sl-label block text-[10px] tracking-widest text-[var(--sl-accent)] font-bold leading-tight">
                 AI SECURITY RUNTIME
@@ -167,7 +148,6 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         </div>
       </div>
 
-<<<<<<< HEAD
       {/* Row 2: Scenario Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 bg-[var(--sl-cell)] text-xs">
         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -217,10 +197,6 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           </button>
         </div>
       </div>
-=======
-
->>>>>>> ac1f8550b18458e7ef8e302d44e0eecf4bdfc2f9
-
       {/* Mobile View Switcher */}
       <div className="flex md:hidden border-t border-[var(--sl-line)] overflow-x-auto">
         {tabs.map((t) => (

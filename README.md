@@ -72,6 +72,7 @@ Settings can be placed in `.env`:
 | `LANGCHAIN_AGENT_ENABLED` | `false` | Explicit opt-in to invoke the bounded LangChain invoice summary agent |
 | `LANGCHAIN_MODEL` | `openai:gpt-4o-mini` | OpenAI chat model used for summaries |
 | `OPENAI_API_KEY` | unset | Required to call the configured OpenAI model; keep it only in local `.env` |
+| `VENDOR_RAG_ENABLED` | `false` | Separate opt-in to send a Vendors question and retrieved register excerpts to the configured OpenAI model |
 
 Original attachments, extracted text, and the OAuth token stay under `data/`, which is ignored by Git. The current review list is held in memory and clears when the app restarts. The antivirus/YARA and OCR layers shown in the proposed Excalidraw lane are not implemented yet.
 
