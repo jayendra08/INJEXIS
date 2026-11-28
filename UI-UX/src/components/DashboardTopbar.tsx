@@ -61,8 +61,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-[var(--sl-line)]">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
+            {/* INJEXIS security mark */}
             <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
-              <img src="/injexis-logo.png" alt="INJEXIS logo" className="w-full h-full object-cover" onError={(event) => { event.currentTarget.src = './injexis-logo.png'; }} />
+              <img
+                src="/injexis-logo.png"
+                alt="INJEXIS logo"
+                className="w-full h-full object-cover"
+                onError={(event) => { event.currentTarget.src = './injexis-logo.png'; }}
+              />
             </div>
             <div>
               <span className="sl-label block text-[10px] tracking-widest text-[var(--sl-accent)] font-bold leading-tight">

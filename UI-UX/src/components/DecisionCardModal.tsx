@@ -7,10 +7,13 @@ export const DecisionCardModal: React.FC = () => {
   const isOpen = !!activeDecisionCard && activeDecisionCard.status === 'awaiting_approval';
 
   useEffect(() => {
-    if (!isOpen) return;
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = originalOverflow; };
+    if (isOpen) {
+      const originalStyle = window.getComputedStyle(document.body).overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalStyle;
+      };
+    }
   }, [isOpen]);
 
   if (!isOpen) {

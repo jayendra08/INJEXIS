@@ -8,10 +8,13 @@ export const SecurityLaneQuarantineModal: React.FC = () => {
     useHermesStore();
 
   useEffect(() => {
-    if (!quarantineViewerOpen) return;
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = originalOverflow; };
+    if (quarantineViewerOpen) {
+      const originalStyle = window.getComputedStyle(document.body).overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalStyle;
+      };
+    }
   }, [quarantineViewerOpen]);
 
   if (!quarantineViewerOpen) return null;

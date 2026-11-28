@@ -38,6 +38,16 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
     detectorBypass,
   } = useHermesStore();
 
+  React.useEffect(() => {
+    if (open) {
+      const originalStyle = window.getComputedStyle(document.body).overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalStyle;
+      };
+    }
+  }, [open]);
+
   const [activeTab, setActiveTab] = useState<'inbox' | 'connect' | 'tester'>('inbox');
   const [gmailQuery, setGmailQuery] = useState('in:inbox newer_than:30d {invoice bill receipt}');
 
