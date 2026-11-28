@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckCircle2,
   Clock,
@@ -13,7 +14,16 @@ import { StageStatus } from '../types';
 
 export const PipelineTimeline: React.FC = () => {
   const { stages, currentRunningIndex, setQuarantineViewerOpen } = useHermesStore();
-  const [expandedStage, setExpandedStage] = React.useState<string | null>('04_SECURITY_LANE');
+  const [expandedStage, setExpandedStage] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const alertStage = stages.find(
+      (s) => s.status === 'flagged' || s.status === 'held' || s.status === 'blocked'
+    );
+    if (alertStage) {
+      setExpandedStage(alertStage.id);
+    }
+  }, [stages]);
 
   React.useEffect(() => {
     if (currentRunningIndex >= 0) setExpandedStage(stages[currentRunningIndex]?.id || null);
@@ -63,17 +73,36 @@ export const PipelineTimeline: React.FC = () => {
     }
   };
 
+  const completedCount = stages.filter((s) => s.status !== 'pending').length;
+  const sweepPercent =
+    currentRunningIndex >= 0
+      ? ((currentRunningIndex + 1) / stages.length) * 100
+      : (completedCount / stages.length) * 100;
+
   return (
     <div className="divide-y divide-[var(--sl-line)]">
-      {/* Header */}
-      <div className="px-5 py-3.5 bg-[var(--sl-cell)] flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="sl-sq" />
-          <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--sl-ink)]">
-            Security Harness Pipeline // 8 Checkpoints
-          </h2>
+      {/* Header + Integrated Coral Progress Rule */}
+      <div className="bg-[var(--sl-cell)] relative">
+        <div className="px-5 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="sl-sq" />
+            <h2 className="font-display text-lg tracking-[-0.02em] text-[var(--sl-ink)]">
+              <span className="font-[280]">Security Harness </span>
+              <span className="font-[600]">Pipeline // 8 Checkpoints</span>
+            </h2>
+          </div>
+          <span className="sl-label hidden sm:inline">
+            {completedCount}/{stages.length} Verified
+          </span>
         </div>
-        <span className="sl-label hidden sm:inline">Pre-Execution Gate</span>
+        <div className="h-[2px] w-full bg-[var(--sl-line)]">
+          <motion.div
+            className="h-full bg-[var(--sl-accent)]"
+            initial={{ width: '0%' }}
+            animate={{ width: `${sweepPercent}%` }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          />
+        </div>
       </div>
 
       {/* Stages */}
@@ -85,21 +114,25 @@ export const PipelineTimeline: React.FC = () => {
         return (
           <div
             key={stage.id}
-            className={`transition-colors ${
+            style={{ animationDelay: `${idx * 45}ms` }}
+            className={`transition-colors nc-up relative ${
               isHighlighted ? 'bg-[var(--sl-cell)] sl-brk sl-brk-accent' : 'bg-[var(--sl-paper)]'
             }`}
           >
+            {isCurrentRunning && (
+              <div className="pointer-events-none absolute inset-y-0 left-0 w-40 nc-glow opacity-50" />
+            )}
             <div
               onClick={() => toggleExpand(stage.id)}
-              className="px-5 py-3 flex items-center justify-between cursor-pointer select-none hover:bg-[var(--sl-faint)] transition-colors"
+              className="px-7 py-5 flex items-center justify-between cursor-pointer select-none hover:bg-[var(--sl-faint)] transition-colors"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <span className="text-sm font-bold text-[var(--sl-muted)] w-7 shrink-0">
+              <div className="flex items-center gap-4 min-w-0">
+                <span className="font-display text-2xl font-[280] tracking-[-0.02em] text-[var(--sl-muted)] w-8 shrink-0">
                   {stage.stepNumber}
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-bold uppercase tracking-wide text-[var(--sl-ink)]">
+                    <h3 className="font-display text-[15px] font-[600] tracking-[-0.01em] text-[var(--sl-ink)]">
                       {stage.name}
                     </h3>
                     {getStatusTag(stage.status)}
@@ -118,8 +151,16 @@ export const PipelineTimeline: React.FC = () => {
               </div>
             </div>
 
-            {isExpanded && (
-              <div className="px-5 pb-4 pt-2.5 border-t border-[var(--sl-line)] bg-[var(--sl-cell)] text-xs space-y-2.5">
+            <AnimatePresence initial={false}>
+              {isExpanded && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  className="overflow-hidden"
+                >
+                  <div className="px-5 pb-4 pt-2.5 border-t border-[var(--sl-line)] bg-[var(--sl-cell)] text-xs space-y-2.5">
                 {stage.id === '01_TASK' && stage.subDetails?.taskScope && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="p-2.5 border border-[var(--sl-line)] bg-[var(--sl-paper)]">
@@ -323,8 +364,10 @@ export const PipelineTimeline: React.FC = () => {
                     Awaiting pipeline execution for this checkpoint.
                   </p>
                 )}
-              </div>
-            )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         );
       })}
