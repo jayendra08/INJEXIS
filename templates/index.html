@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InvoiceGuard | Mail intake</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">IG</span><span>InvoiceGuard</span></a>
+    <span class="local-tag"><i></i> Local demo</span>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow">INVOICE INTAKE · HUMAN OVERSIGHT</p>
+      <h1>Review invoices before<br>your agent gets to work.</h1>
+      <p class="lede">Fetch invoice emails from the connected Gmail inbox, read supported documents, and flag suspicious instructions for review.</p>
+    </section>
+
+    {% if notice %}<div class="alert success" role="status">{{ notice }}</div>{% endif %}
+    {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+    {% if setup_error %}<div class="alert warning"><strong>OAuth setup needed.</strong> {{ setup_error }}</div>{% endif %}
+
+    <section class="panel connection">
+      <div class="panel-heading">
+        <div><p class="eyebrow">STEP 1</p><h2>Connect the invoice inbox</h2></div>
+        <span class="pill {{ 'pill-green' if connected else 'pill-muted' }}"><i></i>{{ 'Connected' if connected else 'Not connected' }}</span>
+      </div>
+      <p class="muted">Google grants read-only access. You choose which messages to fetch with the Gmail search query below.</p>
+      <div class="actions">
+        {% if connected %}
+          <form method="post" action="{{ url_for('disconnect') }}"><button class="button secondary" type="submit">Disconnect Gmail</button></form>
+        {% else %}
+          <a class="button primary" href="{{ url_for('connect') }}">Connect bot Gmail</a>
+        {% endif %}
+        <span class="fine">OAuth scope: <code>gmail.readonly</code></span>
+      </div>
+    </section>
+
+    <section class="panel fetch-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">STEP 2</p><h2>Find invoice emails</h2></div>
+        <span class="step-number">02</span>
+      </div>
+      <p class="muted">Gmail searches for likely invoice messages. InvoiceGuard then checks each result and skips messages without invoice-related content.</p>
+      <form class="query-form" method="post" action="{{ url_for('fetch_invoices') }}">
+        <label for="query">Gmail search query</label>
+        <div class="query-row"><input id="query" name="query" value="{{ query }}" spellcheck="false" required><button class="button primary" type="submit" {% if not connected %}disabled{% endif %}>Fetch invoices</button></div>
+        <p class="fine">Try <code>in:inbox newer_than:30d {invoice bill receipt}</code>. Search terms can miss unusual invoices; adjust the query for your demo.</p>
+      </form>
+    </section>
+
+    <section class="results-heading">
+      <div><p class="eyebrow">STEP 3</p><h2>Review fetched messages</h2></div>
+      <span class="result-count">{{ invoices|length }} shown</span>
+    </section>
+
+    {% if invoices %}
+      <div class="invoice-list">
+      {% for invoice in invoices %}
+        <article class="panel invoice-card">
+          <div class="invoice-top">
+            <div class="invoice-title"><span class="mail-icon">✉</span><div><h3>{{ invoice.subject }}</h3><p class="muted">{{ invoice.sender }}{% if invoice.sender_email %} · {{ invoice.sender_email }}{% endif %}</p></div></div>
+            <span class="pill {{ 'pill-amber' if invoice.guard_status == 'Needs human review' else 'pill-green' }}"><i></i>{{ invoice.guard_status }}</span>
+          </div>
+          <div class="facts">
+            <div><span>Invoice number</span><strong>{{ invoice.fields.invoice_number }}</strong></div>
+            <div><span>Date</span><strong>{{ invoice.fields.invoice_date }}</strong></div>
+            <div><span>Total</span><strong>{{ invoice.fields.total }}</strong></div>
+          </div>
+          {% if invoice.guard_status == 'Needs human review' %}<div class="review-note"><strong>Review required:</strong> {{ invoice.review_reasons|join('; ') }}. The original attachment remains in quarantine.</div>{% endif %}
+          <details>
+            <summary>View email, documents and processing details</summary>
+            <div class="detail-block"><h4>Email content</h4><pre>{{ invoice.email_text or 'No readable email body was found.' }}</pre>{% if invoice.email_prompt_guard %}<p class="fine">Prompt Guard: {{ invoice.email_prompt_guard.status }}; {{ invoice.email_prompt_guard.chunks_scanned }} chunk(s) scanned; highest malicious score {{ invoice.email_prompt_guard.max_malicious_score }}{% if invoice.email_prompt_guard.finding_chunks %}; flagged chunk(s): {% for finding in invoice.email_prompt_guard.finding_chunks %}{{ finding.chunk }} ({{ finding.malicious_score }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</p>{% endif %}</div>
+            <div class="detail-block"><h4>Attachments</h4>
+              {% if invoice.attachments %}<ul class="attachment-list">{% for file in invoice.attachments %}<li><span>{{ file.filename }}</span><span class="file-status">{{ file.status }}{% if file.layout_findings %}<small>Layout flags: {{ file.layout_findings|join('; ') }}</small>{% endif %}{% if file.prompt_guard %}<small>Prompt Guard: {{ file.prompt_guard.status }}; {{ file.prompt_guard.chunks_scanned }} chunk(s), highest malicious score {{ file.prompt_guard.max_malicious_score }}{% if file.prompt_guard.finding_chunks %}; flagged chunk(s): {% for finding in file.prompt_guard.finding_chunks %}{{ finding.chunk }} ({{ finding.malicious_score }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</small>{% endif %}{% if file.metadata %}<small>Metadata: {% for key, value in file.metadata.items() %}{{ key }}={{ value }}{% if not loop.last %}; {% endif %}{% endfor %}</small>{% endif %}{% if file.quarantine_path %}<small>Original: data/{{ file.quarantine_path }}</small>{% endif %}{% if file.extracted_path %}<small>Extracted text: data/{{ file.extracted_path }}</small>{% endif %}{% if file.analysis_path %}<small>Analysis report: data/{{ file.analysis_path }}</small>{% endif %}</span></li>{% endfor %}</ul>
+              {% else %}<p class="muted">No attachments found.</p>{% endif %}
+            </div>
+            <div class="detail-block"><h4>Policy router and agent boundary</h4><p class="fine">Policy route: {{ invoice.policy_route.decision if invoice.policy_route else 'not run' }}{% if invoice.policy_route and invoice.policy_route.reasons %}; {{ invoice.policy_route.reasons|join('; ') }}{% endif %}</p><p class="fine">LangChain agent: {{ invoice.agent_status or 'not run' }}</p>{% if invoice.agent_summary %}<pre>{{ invoice.agent_summary }}</pre>{% endif %}</div>{% if invoice.document_text %}<div class="detail-block"><h4>Extracted document text</h4><pre>{{ invoice.document_text }}</pre></div>{% endif %}
+            <p class="fine">Received {{ invoice.date or invoice.received_at }} · Message ID {{ invoice.id }}</p>
+          </details>
+        </article>
+      {% endfor %}
+      </div>
+    {% else %}
+      <div class="panel empty-state"><span class="empty-icon">⌕</span><h3>No invoice emails fetched yet</h3><p>Connect the bot inbox, then fetch messages. The demo keeps the fetched results in memory until the app restarts.</p></div>
+    {% endif %}
+
+    <aside class="notice-box"><strong>Prototype boundary</strong><p>Supported attachments are parsed in a short-lived Docker container with no network access, a read-only input and resource limits. After Docker returns extracted text, Prompt Guard 2 scans the email body and document text on the app host in overlapping 400-token chunks (64-token overlap), using CUDA when available and CPU otherwise. A flagged, incomplete, or unavailable model scan requires human review; the original stays in quarantine. This is a prompt-injection layer, not a malware scanner: AV/YARA and OCR are not integrated. The model and heuristic checks can miss attacks or flag harmless text. This demo does not execute attachments, verify vendor identity or bank details, or make payments.</p></aside>
+  </main>
+  <footer>InvoiceGuard · Local hackathon prototype</footer>
+</body>
+</html>
