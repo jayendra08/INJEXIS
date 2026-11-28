@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ShieldAlert, ShieldCheck, X, Lock } from 'lucide-react';
 import { useHermesStore } from '../store/useHermesStore';
 import { SCENARIOS } from '../data/mockScenarios';
@@ -6,6 +6,16 @@ import { SCENARIOS } from '../data/mockScenarios';
 export const SecurityLaneQuarantineModal: React.FC = () => {
   const { quarantineViewerOpen, setQuarantineViewerOpen, activeScenarioId, stages, detectorBypass } =
     useHermesStore();
+
+  useEffect(() => {
+    if (quarantineViewerOpen) {
+      const originalStyle = window.getComputedStyle(document.body).overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalStyle;
+      };
+    }
+  }, [quarantineViewerOpen]);
 
   if (!quarantineViewerOpen) return null;
 

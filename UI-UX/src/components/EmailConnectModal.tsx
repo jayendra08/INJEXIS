@@ -36,6 +36,16 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
     isRunning,
   } = useHermesStore();
 
+  React.useEffect(() => {
+    if (open) {
+      const originalStyle = window.getComputedStyle(document.body).overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalStyle;
+      };
+    }
+  }, [open]);
+
   const [activeTab, setActiveTab] = useState<'inbox' | 'connect' | 'tester'>('inbox');
   const [provider, setProvider] = useState<'google' | 'microsoft' | 'imap'>('google');
   const [inputEmail, setInputEmail] = useState('ap-inbox@company-finance.internal');
