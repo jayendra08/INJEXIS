@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import { DashboardTopbar, NavTab } from './components/DashboardTopbar';
 import { MetricsCards } from './components/MetricsCards';
 import { PipelineTimeline } from './components/PipelineTimeline';
@@ -13,15 +13,13 @@ import { DraftsTable } from './components/DraftsTable';
 import { AuditTrailPanel } from './components/AuditTrailPanel';
 import { useHermesStore } from './store/useHermesStore';
 import { SCENARIOS } from './data/mockScenarios';
-import { Mail, RefreshCw, Zap } from 'lucide-react';
 
 export const App: React.FC = () => {
   const {
     activeScenarioId,
     connectedEmail,
-    isAutoFetching,
-    syncNewVendorEmails,
-    toggleAutoFetch,
+    refreshGmailConnection,
+    loadGmailInvoices,
   } = useHermesStore();
   const [activeTab, setActiveTab] = useState<NavTab>('pipeline');
   const [emailModalOpen, setEmailModalOpen] = useState(false);
@@ -30,6 +28,25 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthResult = params.get('gmail_oauth');
+    const refresh = async () => {
+      await refreshGmailConnection();
+      const gmailConnected = useHermesStore.getState().connectedEmail.status === 'connected';
+      if (gmailConnected) await loadGmailInvoices();
+      if (oauthResult === 'connected' && gmailConnected) {
+        toast.success('Google Workspace account connected. Gmail access is read-only.');
+      } else if (oauthResult === 'error') {
+        toast.error('Google sign-in did not complete. Check the backend status and try again.');
+      }
+      if (oauthResult) {
+        window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.hash}`);
+      }
+    };
+    void refresh();
+  }, [refreshGmailConnection, loadGmailInvoices]);
 
   const scenario = SCENARIOS.find((s) => s.id === activeScenarioId);
 
@@ -56,43 +73,17 @@ export const App: React.FC = () => {
               {/* Mailbox Ingestion Sub-Bar */}
               <div className="px-5 py-2.5 bg-[var(--sl-cell)] border-b border-[var(--sl-line)] flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-2 h-2 rounded-full bg-[var(--sl-ok)] animate-pulse" />
-                  <span className="sl-label">Mailbox Auto-Ingest:</span>
+                  <div className={`w-2 h-2 rounded-full ${connectedEmail.status === 'connected' ? 'bg-[var(--sl-ok)]' : 'bg-[var(--sl-muted)]'}`} />
+                  <span className="sl-label">Google Workspace:</span>
                   <span className="font-semibold text-[var(--sl-ink)]">{connectedEmail.email}</span>
-                  <span className="text-xs text-[var(--sl-muted)] hidden sm:inline">
-                    ({connectedEmail.monitoredFolder})
-                  </span>
+                  <span className="text-xs text-[var(--sl-muted)] hidden sm:inline">(read-only Gmail access; fetch invoices in Mailbox Settings)</span>
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={toggleAutoFetch}
-                    className={`px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider border transition-colors ${
-                      connectedEmail.autoFetchEnabled
-                        ? 'bg-[var(--sl-ok)] text-black border-[var(--sl-ok)]'
-                        : 'bg-[var(--sl-paper)] text-[var(--sl-muted)] border-[var(--sl-line)]'
-                    }`}
-                  >
-                    Auto-Process: {connectedEmail.autoFetchEnabled ? 'ON' : 'OFF'}
-                  </button>
-
-                  <button
-                    onClick={syncNewVendorEmails}
-                    disabled={isAutoFetching}
-                    className="text-xs text-[var(--sl-soft)] hover:text-[var(--sl-ink)] flex items-center gap-1 border border-[var(--sl-line)] px-2 py-0.5 bg-[var(--sl-paper)]"
-                    title="Poll inbox for new vendor attachments"
-                  >
-                    <RefreshCw className={`w-3 h-3 ${isAutoFetching ? 'animate-spin' : ''}`} />
-                    <span>Sync Inbox</span>
-                  </button>
-
-                  <button
-                    onClick={() => setEmailModalOpen(true)}
-                    className="text-xs font-semibold text-[var(--sl-accent)] hover:underline ml-1"
-                  >
-                    View Mailbox →
-                  </button>
-                </div>
+                <button
+                  onClick={() => setEmailModalOpen(true)}
+                  className="text-xs font-semibold text-[var(--sl-accent)] hover:underline ml-1"
+                >
+                  {connectedEmail.status === 'connected' ? 'View Mailbox Settings' : 'Connect Google'}
+                </button>
               </div>
 
               {scenario && (

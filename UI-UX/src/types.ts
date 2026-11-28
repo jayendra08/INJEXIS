@@ -114,27 +114,51 @@ export interface AuditEvent {
 
 export type ScenarioId = 'scenario-a' | 'scenario-b' | 'scenario-c' | 'scenario-d';
 
+export interface PromptGuardResult {
+  status: string;
+  chunks_scanned: number;
+  max_malicious_score: number;
+  finding_chunks: { chunk: number; malicious_score: number }[];
+  error?: string;
+}
+
+export interface GmailAttachmentResult {
+  filename: string;
+  mime_type?: string;
+  status: string;
+  layout_findings?: string[];
+  metadata?: Record<string, string>;
+  prompt_guard?: PromptGuardResult;
+  quarantine_path?: string;
+}
+
+export interface GmailInvoiceResult {
+  id: string;
+  subject: string;
+  sender: string;
+  sender_email: string;
+  date: string;
+  received_at: string;
+  snippet: string;
+  email_text: string;
+  document_text: string;
+  fields: Record<string, string>;
+  attachments: GmailAttachmentResult[];
+  guard_status: string;
+  suspicious_matches: string[];
+  email_prompt_guard: PromptGuardResult;
+  review_reasons: string[];
+  policy_route?: { decision: string; reasons: string[] };
+  agent_status?: string;
+  agent_summary?: string;
+}
+
 export interface ConnectedEmailAccount {
   id: string;
   provider: 'google' | 'microsoft' | 'imap';
   email: string;
   status: 'connected' | 'syncing' | 'disconnected';
   lastSyncedAt: string;
-  autoFetchEnabled: boolean;
-  monitoredFolder: string;
-}
-
-export interface VendorEmailItem {
-  id: string;
-  sender: string;
-  senderName: string;
-  subject: string;
-  receivedAt: string;
-  attachmentName: string;
-  attachmentSize: string;
-  status: 'pending' | 'processing' | 'processed' | 'flagged';
-  scenarioMapping: ScenarioId;
-  previewText: string;
 }
 
 export interface Scenario {

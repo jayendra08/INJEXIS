@@ -52,7 +52,7 @@ MAX_TEXT_CHARS = 45_000
 RECENT_INVOICES: list[dict[str, Any]] = []
 RECENT_NOTICE: str | None = None
 RECENT_ERROR: str | None = None
-OAUTH_STATES: dict[str, tuple[datetime, str]] = {}
+OAUTH_STATES: dict[str, tuple[datetime, str, bool]] = {}
 
 load_dotenv(ROOT / ".env")
 
@@ -648,41 +648,49 @@ def index():
     )
 
 
+def _oauth_result_redirect(status: str, from_ui: bool):
+    if from_ui:
+        ui_origin = os.getenv("INVOICEGUARD_UI_ORIGIN", "http://localhost:3000").strip().rstrip("/")
+        return redirect(f"{ui_origin}/?gmail_oauth={status}")
+    return redirect(url_for("index"))
+
+
 @app.get("/connect")
 def connect():
     global RECENT_ERROR
+    from_ui = request.args.get("source") == "ui"
     try:
         allow_local_oauth_http()
         flow = Flow.from_client_config(oauth_client_config(), scopes=SCOPES)
         flow.redirect_uri = redirect_uri()
         now = datetime.now(timezone.utc)
-        expired_states = [key for key, (created, _) in OAUTH_STATES.items() if now - created > timedelta(minutes=10)]
+        expired_states = [key for key, (created, _, _) in OAUTH_STATES.items() if now - created > timedelta(minutes=10)]
         for key in expired_states:
             OAUTH_STATES.pop(key, None)
         state = secrets.token_urlsafe(32)
         code_verifier = secrets.token_urlsafe(64)
         flow.code_verifier = code_verifier
-        OAUTH_STATES[state] = (now, code_verifier)
+        OAUTH_STATES[state] = (now, code_verifier, from_ui)
         authorization_url, _ = flow.authorization_url(
             access_type="offline", include_granted_scopes="true", prompt="consent", state=state
         )
         return redirect(authorization_url)
     except Exception as exc:
         RECENT_ERROR = f"Could not start Google sign-in: {exc}"
-        return redirect(url_for("index"))
+        return _oauth_result_redirect("error", from_ui)
 
 
 @app.get("/oauth2callback")
 def oauth_callback():
-    global RECENT_NOTICE, RECENT_ERROR
-    if request.args.get("error"):
-        RECENT_ERROR = f"Google authorization failed: {request.args['error']}"
-        return redirect(url_for("index"))
+    global RECENT_NOTICE, RECENT_ERROR, RECENT_INVOICES
     state = request.args.get("state", "")
     state_entry = OAUTH_STATES.pop(state, None) if state else None
+    if request.args.get("error"):
+        RECENT_ERROR = f"Google authorization failed: {request.args['error']}"
+        return _oauth_result_redirect("error", state_entry[2] if state_entry else False)
     if state_entry is None:
         abort(400, "OAuth state validation failed or expired. Return to InvoiceGuard and connect again.")
-    created, code_verifier = state_entry
+    created, code_verifier, from_ui = state_entry
     if datetime.now(timezone.utc) - created > timedelta(minutes=10):
         abort(400, "OAuth state validation failed or expired. Return to InvoiceGuard and connect again.")
     try:
@@ -693,11 +701,12 @@ def oauth_callback():
         flow.fetch_token(authorization_response=request.url)
         creds = flow.credentials
         TOKEN_PATH.write_text(creds.to_json(), encoding="utf-8")
+        RECENT_INVOICES = []
         RECENT_NOTICE = "Gmail connected. Fetching email is read-only."
         RECENT_ERROR = None
     except Exception as exc:
         RECENT_ERROR = f"Google callback failed: {exc}"
-    return redirect(url_for("index"))
+    return _oauth_result_redirect("connected" if RECENT_ERROR is None else "error", from_ui)
 
 
 @app.post("/disconnect")
@@ -708,6 +717,105 @@ def disconnect():
     RECENT_INVOICES = []
     RECENT_NOTICE = "Local Gmail token removed. You can also revoke InvoiceGuard from your Google Account settings."
     return redirect(url_for("index"))
+
+
+@app.get("/api/gmail/status")
+def gmail_status():
+    try:
+        service = gmail_service()
+        if service is None:
+            return {"connected": False, "email": None}
+        profile = service.users().getProfile(userId="me").execute()
+        return {"connected": True, "email": profile.get("emailAddress")}
+    except Exception as exc:
+        return {"connected": False, "email": None, "error": f"Could not verify Gmail connection ({type(exc).__name__})"}, 503
+
+
+@app.post("/api/gmail/disconnect")
+def api_disconnect():
+    global RECENT_NOTICE, RECENT_INVOICES
+    expected_origin = os.getenv("INVOICEGUARD_UI_ORIGIN", "http://localhost:3000").strip().rstrip("/")
+    if request.headers.get("Origin", "").rstrip("/") != expected_origin:
+        abort(403, "Disconnect request must come from the configured local UI.")
+    if TOKEN_PATH.exists():
+        TOKEN_PATH.unlink()
+    RECENT_INVOICES = []
+    RECENT_NOTICE = "Local Gmail token removed. You can also revoke InvoiceGuard from your Google Account settings."
+    return {"connected": False}
+
+
+@app.post("/api/security/scan-text")
+def api_scan_text():
+    payload = request.get_json(silent=True) or {}
+    text = str(payload.get("text", ""))[:MAX_TEXT_CHARS]
+    prompt_guard = scan_prompt_guard(text)
+    heuristic_matches = [pattern.pattern for pattern in INJECTION_HINTS if pattern.search(text)]
+    flagged = prompt_guard.get("status") != "clear" or bool(heuristic_matches)
+    signals = list(heuristic_matches)
+    signals.extend(
+        f"Prompt Guard flagged chunk {finding.get('chunk')} (score {finding.get('malicious_score')})"
+        for finding in prompt_guard.get("finding_chunks", [])
+    )
+    if prompt_guard.get("status") in {"error", "incomplete"}:
+        signals.append(f"Prompt Guard scan {prompt_guard['status']}; human review is required")
+    if heuristic_matches:
+        explanation = "A deterministic prompt-injection rule matched this text; review the evidence before trusting it."
+    elif prompt_guard.get("status") == "flagged":
+        explanation = "Prompt Guard flagged one or more chunks. The scan score is a model signal, not proof of maliciousness."
+    elif prompt_guard.get("status") != "clear":
+        explanation = "The security scan did not complete cleanly, so the text requires human review."
+    else:
+        explanation = "Prompt Guard and the configured heuristic rules found no signal in this text."
+    return {
+        "status": prompt_guard.get("status", "error"),
+        "score": prompt_guard.get("max_malicious_score", 0.0),
+        "isInjected": flagged,
+        "detectedSignals": signals,
+        "explanation": explanation,
+        "chunksScanned": prompt_guard.get("chunks_scanned", 0),
+        "findingChunks": prompt_guard.get("finding_chunks", []),
+        "threshold": prompt_guard.get("threshold", 0.5),
+    }
+
+
+@app.get("/api/gmail/invoices")
+def api_gmail_invoices():
+    return {"invoices": RECENT_INVOICES}
+
+
+@app.post("/api/gmail/fetch")
+def api_fetch_invoices():
+    global RECENT_INVOICES, RECENT_NOTICE, RECENT_ERROR
+    service = gmail_service()
+    if service is None:
+        return {"error": "Connect the Google account first."}, 401
+    payload = request.get_json(silent=True) or {}
+    query = str(payload.get("query", "")).strip()
+    if not query:
+        return {"error": "Enter a Gmail search query."}, 400
+    try:
+        maximum = min(max(int(os.getenv("MAX_EMAILS_PER_FETCH", "20")), 1), 100)
+        max_bytes = min(max(int(os.getenv("MAX_ATTACHMENT_BYTES", str(10 * 1024 * 1024))), 1024), 25 * 1024 * 1024)
+        response = service.users().messages().list(userId="me", q=query, maxResults=maximum).execute()
+        stubs = response.get("messages", [])
+        invoices = []
+        skipped = 0
+        for stub in stubs:
+            result = scan_message(service, stub, max_bytes)
+            if result:
+                invoices.append(result)
+            else:
+                skipped += 1
+        RECENT_INVOICES = invoices
+        RECENT_NOTICE = f"Checked {len(stubs)} matching message(s); found {len(invoices)} invoice candidate(s); skipped {skipped} non-invoice message(s)."
+        RECENT_ERROR = None
+        return {"invoices": invoices, "checked": len(stubs), "skipped": skipped, "notice": RECENT_NOTICE}
+    except HttpError as exc:
+        RECENT_ERROR = f"Gmail API error: {exc}"
+        return {"error": "Gmail API request failed."}, 502
+    except Exception as exc:
+        RECENT_ERROR = f"Fetch failed ({type(exc).__name__}): {exc}"
+        return {"error": f"Invoice fetch failed ({type(exc).__name__})."}, 500
 
 
 @app.post("/fetch")

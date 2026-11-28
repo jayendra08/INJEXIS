@@ -51,3 +51,7 @@ UI-UX/
     ├── services/           # Client-side AI security heuristic checkers
     └── store/              # Zustand global pipeline store
 ```
+
+## Temporary Gmail OAuth connection
+
+The **Google Workspace** connection setting calls the Flask backend at `http://localhost:5000`. Run `py app.py` in the project root and `npm run dev` in this directory. The UI proxies OAuth initiation and `/api` calls to Flask. Account connection is real and read-only. The Inbox can manually fetch and display backend-scanned invoice candidates; parser, layout, Prompt Guard, policy-router, and optional agent-summary results are real backend output. Vendor verification, decision actions, and payment drafts remain demo simulations; no real payments are supported.

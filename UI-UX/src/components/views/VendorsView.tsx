@@ -15,9 +15,13 @@ export const VendorsView: React.FC = () => {
           </h2>
         </div>
         <span className="flex items-center gap-1.5 text-[10.5px] uppercase tracking-wider px-2.5 py-1 border border-[var(--sl-line)] bg-[var(--sl-cell)] text-[var(--sl-ok)] font-bold">
-          <Lock className="w-3 h-3" /> Read-Only to Agent
+          <Lock className="w-3 h-3" /> Demo Register
         </span>
       </div>
+
+      <p className="text-xs text-[var(--sl-muted)] border border-[var(--sl-line)] bg-[var(--sl-cell)] p-3">
+        These vendor entries are UI demo fixtures. The Flask backend does not currently validate vendors or bank accounts against this list.
+      </p>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-[1px] bg-[var(--sl-line)] border border-[var(--sl-line)]">
         {vendors.map((v) => (

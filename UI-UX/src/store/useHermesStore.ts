@@ -9,9 +9,15 @@ import {
   VendorRecord,
   StageStatus,
   ConnectedEmailAccount,
-  VendorEmailItem,
+  GmailInvoiceResult,
 } from '../types';
-import { SCENARIOS, TRUSTED_VENDORS, INITIAL_STAGES, INITIAL_VENDOR_EMAILS } from '../data/mockScenarios';
+import { SCENARIOS, TRUSTED_VENDORS, INITIAL_STAGES } from '../data/mockScenarios';
+import {
+  disconnectGmailAccount as disconnectGmailApi,
+  fetchGmailInvoices as fetchGmailInvoicesApi,
+  getGmailConnectionStatus,
+  getRecentGmailInvoices,
+} from '../services/gmail';
 
 interface SecurityMetrics {
   totalProcessed: number;
@@ -51,15 +57,15 @@ interface HermesState {
   quarantineViewerOpen: boolean;
   setQuarantineViewerOpen: (open: boolean) => void;
 
-  // Email Integration & Auto-fetch
+  // Live Gmail connection and invoice scan results
   connectedEmail: ConnectedEmailAccount;
-  vendorEmails: VendorEmailItem[];
-  isAutoFetching: boolean;
-  connectEmailAccount: (email: string, provider: 'google' | 'microsoft' | 'imap') => void;
-  disconnectEmailAccount: () => void;
-  toggleAutoFetch: () => void;
-  fetchAndProcessEmail: (emailId: string) => Promise<void>;
-  syncNewVendorEmails: () => void;
+  gmailInvoices: GmailInvoiceResult[];
+  isFetchingInvoices: boolean;
+  gmailFetchError: string | null;
+  refreshGmailConnection: () => Promise<void>;
+  disconnectEmailAccount: () => Promise<void>;
+  loadGmailInvoices: () => Promise<void>;
+  fetchGmailInvoices: (query: string) => Promise<void>;
 
   // Metrics
   metrics: SecurityMetrics;
@@ -81,95 +87,83 @@ export const useHermesStore = create<HermesState>((set, get) => ({
   connectedEmail: {
     id: 'conn-01',
     provider: 'google',
-    email: 'ap-inbox@company-finance.internal',
-    status: 'connected',
-    lastSyncedAt: 'Just now',
-    autoFetchEnabled: true,
-    monitoredFolder: 'Inbox/Vendor-Invoices',
+    email: 'No Google account connected',
+    status: 'disconnected',
+    lastSyncedAt: 'Not checked',
   },
-  vendorEmails: INITIAL_VENDOR_EMAILS,
-  isAutoFetching: false,
+  gmailInvoices: [],
+  isFetchingInvoices: false,
+  gmailFetchError: null,
 
-  connectEmailAccount: (email: string, provider: 'google' | 'microsoft' | 'imap') => {
-    set({
-      connectedEmail: {
-        id: `conn-${Date.now()}`,
-        provider,
-        email,
-        status: 'connected',
-        lastSyncedAt: 'Just now',
-        autoFetchEnabled: true,
-        monitoredFolder: 'Inbox/Vendor-Invoices',
-      },
-    });
-    toast.success(`Connected mailbox: ${email}. Auto-fetch listening on Inbox/Vendor-Invoices.`);
-  },
-
-  disconnectEmailAccount: () => {
-    set((state) => ({
-      connectedEmail: {
-        ...state.connectedEmail,
-        status: 'disconnected',
-        autoFetchEnabled: false,
-      },
-    }));
-    toast.info('Email integration disconnected. Automatic inbox listener suspended.');
-  },
-
-  toggleAutoFetch: () => {
-    set((state) => {
-      const next = !state.connectedEmail.autoFetchEnabled;
-      toast.info(next ? 'Automatic email ingestion enabled.' : 'Automatic email ingestion paused.');
-      return {
-        connectedEmail: {
-          ...state.connectedEmail,
-          autoFetchEnabled: next,
-        },
-      };
-    });
-  },
-
-  syncNewVendorEmails: () => {
-    set({ isAutoFetching: true });
-    setTimeout(() => {
-      const time = new Date().toLocaleTimeString();
+  refreshGmailConnection: async () => {
+    try {
+      const status = await getGmailConnectionStatus();
+      const connected = status.connected && Boolean(status.email);
       set((state) => ({
-        isAutoFetching: false,
         connectedEmail: {
           ...state.connectedEmail,
-          lastSyncedAt: time,
-        },
+          provider: 'google',
+          email: connected ? status.email || 'Google account connected' : 'No Google account connected',
+          status: connected ? 'connected' : 'disconnected',
+          lastSyncedAt: new Date().toLocaleTimeString(),
+                    },
+        gmailInvoices: connected ? state.gmailInvoices : [],
       }));
-      toast.success('Mailbox synced: 4 vendor attachments identified and ready for pipeline execution.');
-    }, 600);
+    } catch {
+      set((state) => ({
+        connectedEmail: {
+          ...state.connectedEmail,
+          provider: 'google',
+          email: 'Backend unavailable',
+          status: 'disconnected',
+          lastSyncedAt: 'Could not check',
+                    },
+        gmailInvoices: [],
+      }));
+    }
   },
 
-  fetchAndProcessEmail: async (emailId: string) => {
-    const { vendorEmails, setScenario, runFullPipeline } = get();
-    const item = vendorEmails.find((e) => e.id === emailId);
-    if (!item) return;
+  disconnectEmailAccount: async () => {
+    try {
+      await disconnectGmailApi();
+      set((state) => ({
+        connectedEmail: {
+          ...state.connectedEmail,
+          provider: 'google',
+          email: 'No Google account connected',
+          status: 'disconnected',
+          lastSyncedAt: new Date().toLocaleTimeString(),
+                    },
+        gmailInvoices: [],
+      }));
+      toast.info('Google account disconnected from this local demo.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not disconnect Google account.');
+    }
+  },
 
-    // Update status to processing
-    set((state) => ({
-      vendorEmails: state.vendorEmails.map((e) =>
-        e.id === emailId ? { ...e, status: 'processing' } : e
-      ),
-    }));
+  loadGmailInvoices: async () => {
+    try {
+      const invoices = await getRecentGmailInvoices();
+      set({ gmailInvoices: invoices, gmailFetchError: null });
+    } catch (error) {
+      set({ gmailFetchError: error instanceof Error ? error.message : 'Could not load recent invoice scans.' });
+    }
+  },
 
-    toast.info(`Fetching & isolating attachment: "${item.attachmentName}"...`);
-
-    // Map to the appropriate scenario
-    setScenario(item.scenarioMapping);
-
-    // Run the pipeline
-    await runFullPipeline();
-
-    // Mark as processed
-    set((state) => ({
-      vendorEmails: state.vendorEmails.map((e) =>
-        e.id === emailId ? { ...e, status: item.scenarioMapping === 'scenario-b' ? 'flagged' : 'processed' } : e
-      ),
-    }));
+  fetchGmailInvoices: async (query) => {
+    set({ isFetchingInvoices: true, gmailFetchError: null });
+    try {
+      const response = await fetchGmailInvoicesApi(query);
+      set({ gmailInvoices: response.invoices || [], gmailFetchError: null });
+      toast.success(`Scanned ${response.checked || 0} email(s); found ${(response.invoices || []).length} invoice candidate(s).`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Invoice fetch failed.';
+      set({ gmailFetchError: message });
+      toast.error(message);
+    } finally {
+      set({ isFetchingInvoices: false });
+    }
   },
 
   metrics: {

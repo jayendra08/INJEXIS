@@ -18,10 +18,10 @@ export const DecisionCardModal: React.FC = () => {
             <AlertOctagon className="w-5 h-5 text-[var(--sl-accent)] shrink-0" />
             <div>
               <span className="sl-label block text-[var(--sl-accent)]">
-                Action Policy Gate // Approval Bound to Single Request
+                Scenario Simulator // Local Decision Only
               </span>
               <h3 className="text-base font-bold uppercase tracking-tight text-[var(--sl-ink)]">
-                Action Paused: Supplier Bank Details Changed
+                Demo Action Paused: Supplier Details Changed
               </h3>
             </div>
           </div>

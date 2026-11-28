@@ -86,3 +86,23 @@ npm run dev
 ```
 
 Open `http://localhost:3000`. See [`UI-UX/README.md`](UI-UX/README.md) for frontend details and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the UI architecture notes.
+
+## Temporary React UI Gmail connection
+
+The React UI uses the Flask backend for Google OAuth account connection and read-only status. Start the backend in one PowerShell window from the project root:
+
+```powershell
+py app.py
+```
+
+Start the React UI in a second window:
+
+```powershell
+cd UI-UX
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`, choose **Mailbox Connected** or **Connect Email**, then open **Connection Settings** and select **Continue with Google**. The UI development server proxies `/connect` and `/api` to Flask on port 5000. The OAuth redirect URI remains `http://localhost:5000/oauth2callback`; after sign-in the backend returns to the UI. Configure `INVOICEGUARD_UI_ORIGIN` if the UI uses a different local origin.
+
+The React Inbox now uses Flask JSON endpoints to fetch Gmail search results, filter invoice candidates, run the existing Docker extraction and security checks, and display parser/layout findings, Prompt Guard scores, policy routes, and optional LangChain summaries. The Quarantine, Audit, and dashboard metrics views also show these live scan results. Gmail remains read-only; this is a manual fetch, not continuous polling. Vendor verification, approval actions, and payment drafts remain UI simulations because the backend has no vendor registry or payment service. The older Flask page can still be used for fetching and review.

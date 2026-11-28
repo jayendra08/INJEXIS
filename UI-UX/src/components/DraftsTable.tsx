@@ -6,6 +6,7 @@ export const DraftsTable: React.FC = () => {
 
   return (
     <div className="p-5 space-y-3">
+      <p className="text-[11px] text-[var(--sl-muted)]">Scenario simulator only. Live Gmail scans do not create payment drafts or move money.</p>
       <div className="flex items-center justify-between pb-2 border-b border-[var(--sl-line)]">
         <div className="flex items-center gap-2">
           <span className="sl-sq" />

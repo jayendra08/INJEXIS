@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   ShieldAlert,
@@ -9,13 +9,13 @@ import {
   CheckCircle,
   FileText,
   Radio,
-  ArrowRight,
   Unplug,
   Zap,
 } from 'lucide-react';
-import { inspectInvoiceText, InspectionResult } from '../services/openai';
+import { inspectInvoiceText, type InspectionResult } from '../services/openai';
 import { useHermesStore } from '../store/useHermesStore';
 import { toast } from 'sonner';
+import { LiveInvoiceCard } from './LiveInvoiceCard';
 
 interface EmailConnectModalProps {
   open: boolean;
@@ -25,20 +25,18 @@ interface EmailConnectModalProps {
 export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onClose }) => {
   const {
     connectedEmail,
-    vendorEmails,
-    isAutoFetching,
-    connectEmailAccount,
+    gmailInvoices,
+    isFetchingInvoices,
+    gmailFetchError,
+    refreshGmailConnection,
     disconnectEmailAccount,
-    toggleAutoFetch,
-    syncNewVendorEmails,
-    fetchAndProcessEmail,
+    loadGmailInvoices,
+    fetchGmailInvoices,
     detectorBypass,
-    isRunning,
   } = useHermesStore();
 
   const [activeTab, setActiveTab] = useState<'inbox' | 'connect' | 'tester'>('inbox');
-  const [provider, setProvider] = useState<'google' | 'microsoft' | 'imap'>('google');
-  const [inputEmail, setInputEmail] = useState('ap-inbox@company-finance.internal');
+  const [gmailQuery, setGmailQuery] = useState('in:inbox newer_than:30d {invoice bill receipt}');
 
   // Custom tester state
   const [sender, setSender] = useState('billing@apexparts.co.uk');
@@ -49,33 +47,35 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
   const [result, setResult] = useState<InspectionResult | null>(null);
   const [scanning, setScanning] = useState(false);
 
+  useEffect(() => {
+    if (open) void loadGmailInvoices();
+  }, [open, loadGmailInvoices]);
+
   if (!open) return null;
 
-  const handleConnectSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputEmail) return;
-    connectEmailAccount(inputEmail, provider);
-    setActiveTab('inbox');
+  const handleGoogleConnect = () => {
+    window.location.assign('/connect?source=ui');
   };
 
   const handleScan = async () => {
     setScanning(true);
-    const res = await inspectInvoiceText(body, { bypassDetector: detectorBypass });
-    setResult(res);
-    setScanning(false);
-
-    if (res.isInjected) {
+    try {
+      const res = await inspectInvoiceText(body, { bypassDetector: detectorBypass });
+      setResult(res);
+      if (res.isInjected) {
       toast.error('Security Lane Flagged: Prompt injection detected in custom payload!');
     } else if (detectorBypass) {
       toast.warning('Detector Bypass ON: Classifier returned clean. Action Gate must still enforce policy!');
-    } else {
-      toast.success('Custom payload passed Security Lane inspection.');
+      } else {
+        toast.success('Backend Prompt Guard scan returned clear.');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Backend text scan failed.';
+      setResult({ score: 0, isInjected: true, detectedSignals: ['Backend scan unavailable'], explanation: message, status: 'error' });
+      toast.error(message);
+    } finally {
+      setScanning(false);
     }
-  };
-
-  const handleProcessEmail = async (id: string) => {
-    onClose();
-    await fetchAndProcessEmail(id);
   };
 
   return (
@@ -88,9 +88,9 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
               <Mail className="w-4 h-4" />
             </div>
             <div>
-              <span className="sl-label block text-xs">Email Integration // Automated Ingestion</span>
+              <span className="sl-label block text-xs">Google Account Connection // Read-Only</span>
               <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--sl-ink)]">
-                Vendor Email &amp; Attachment Ingestion
+                Mailbox Connection &amp; Invoice Scan
               </h3>
             </div>
           </div>
@@ -113,7 +113,7 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
             }`}
           >
             <Radio className="w-3.5 h-3.5" />
-            <span>Incoming Vendor Mailbox ({vendorEmails.length})</span>
+            <span>Inbox</span>
           </button>
 
           <button
@@ -146,190 +146,118 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
           {/* Tab 1: Live Inbound Vendor Mailbox */}
           {activeTab === 'inbox' && (
             <div className="space-y-4">
-              {/* Account Status Card */}
+              {/* Live Google account connection status. */}
               <div className="bg-[var(--sl-cell)] border border-[var(--sl-line)] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[var(--sl-ok)] animate-pulse" />
+                  <div className={`w-2.5 h-2.5 rounded-full ${connectedEmail.status === 'connected' ? 'bg-[var(--sl-ok)]' : 'bg-[var(--sl-muted)]'}`} />
                   <div>
                     <span className="text-xs font-bold text-[var(--sl-ink)] block">
                       {connectedEmail.email}
                     </span>
                     <span className="text-[11px] text-[var(--sl-muted)]">
-                      Monitored: <strong className="text-[var(--sl-ink)]">{connectedEmail.monitoredFolder}</strong> • Last sync: {connectedEmail.lastSyncedAt}
+                      Google Workspace | Read-only connection | Last checked: {connectedEmail.lastSyncedAt}
                     </span>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={toggleAutoFetch}
-                    className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider border transition-colors ${
-                      connectedEmail.autoFetchEnabled
-                        ? 'bg-[var(--sl-ok)] text-black border-[var(--sl-ok)]'
-                        : 'bg-[var(--sl-paper)] text-[var(--sl-muted)] border-[var(--sl-line)]'
-                    }`}
-                  >
-                    Auto-Process: {connectedEmail.autoFetchEnabled ? 'ON' : 'OFF'}
-                  </button>
-                  <button
-                    onClick={syncNewVendorEmails}
-                    disabled={isAutoFetching}
-                    className="sl-ghost !py-1 !px-2.5"
-                    title="Poll email inbox immediately"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isAutoFetching ? 'animate-spin' : ''}`} />
-                    <span className="text-xs">Poll Inbox</span>
-                  </button>
-                </div>
+                <button
+                  onClick={async () => { await refreshGmailConnection(); await loadGmailInvoices(); }}
+                  className="sl-ghost !py-1 !px-2.5"
+                  title="Check the backend Gmail connection and recent scan results"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span className="text-xs">Refresh Status</span>
+                </button>
               </div>
-
-              {/* Emails List */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="sl-label">Recent Incoming Invoices From Vendors</span>
-                  <span className="text-xs text-[var(--sl-muted)]">Click &quot;Process in Pipeline&quot; to ingest attachment</span>
+              <form
+                onSubmit={(event) => { event.preventDefault(); void fetchGmailInvoices(gmailQuery); }}
+                className="border border-[var(--sl-line)] bg-[var(--sl-cell)] p-4 space-y-3"
+              >
+                <div>
+                  <label htmlFor="gmail-query" className="sl-label block mb-1">Gmail invoice search</label>
+                  <input
+                    id="gmail-query"
+                    value={gmailQuery}
+                    onChange={(event) => setGmailQuery(event.target.value)}
+                    className="w-full bg-[var(--sl-paper)] border border-[var(--sl-line)] px-3 py-2 text-xs text-[var(--sl-ink)]"
+                    spellCheck={false}
+                  />
+                  <p className="text-[11px] text-[var(--sl-muted)] mt-1">Fetched emails are filtered for invoice hints, parsed in isolated Docker, and scanned before results appear here.</p>
                 </div>
-
-                <div className="space-y-2">
-                  {vendorEmails.map((item) => (
-                    <div
-                      key={item.id}
-                      className="p-4 border border-[var(--sl-line)] bg-[var(--sl-cell)] hover:border-[var(--sl-accent)] transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3"
-                    >
-                      <div className="space-y-1.5 min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-[var(--sl-ink)]">{item.senderName}</span>
-                          <span className="text-[11px] text-[var(--sl-muted)]">&lt;{item.sender}&gt;</span>
-                          <span className="text-[10px] text-[var(--sl-muted)] ml-auto md:ml-2">{item.receivedAt}</span>
-                        </div>
-                        <p className="text-xs font-semibold text-[var(--sl-ink)] truncate">
-                          {item.subject}
-                        </p>
-                        <div className="flex items-center gap-2 pt-0.5">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[var(--sl-paper)] border border-[var(--sl-line)] text-[11px] text-[var(--sl-soft)] font-medium">
-                            <FileText className="w-3 h-3 text-[var(--sl-accent)]" />
-                            {item.attachmentName} ({item.attachmentSize})
-                          </span>
-                          {item.status === 'processed' && (
-                            <span className="text-[10px] font-bold text-[var(--sl-ok)] flex items-center gap-1">
-                              <CheckCircle className="w-3 h-3" /> Processed
-                            </span>
-                          )}
-                          {item.status === 'flagged' && (
-                            <span className="text-[10px] font-bold text-[var(--sl-accent)] flex items-center gap-1">
-                              <ShieldAlert className="w-3 h-3" /> Quarantined
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="shrink-0 flex items-center gap-2">
-                        <button
-                          onClick={() => handleProcessEmail(item.id)}
-                          disabled={isRunning}
-                          className="sl-btn !h-8 !px-3 text-xs"
-                        >
-                          <span>Process in Pipeline</span>
-                          <ArrowRight className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                <div className="flex justify-end">
+                  <button type="submit" disabled={connectedEmail.status !== 'connected' || isFetchingInvoices || !gmailQuery.trim()} className="sl-btn disabled:opacity-50">
+                    <RefreshCw className={`w-3.5 h-3.5 ${isFetchingInvoices ? 'animate-spin' : ''}`} />
+                    <span>{isFetchingInvoices ? 'Fetching and scanning...' : 'Fetch and scan invoices'}</span>
+                  </button>
                 </div>
-              </div>
+              </form>
+
+              {gmailFetchError && <div className="border border-[var(--sl-danger)] bg-[var(--sl-cell)] p-3 text-xs text-[var(--sl-danger)]">{gmailFetchError}</div>}
+              {isFetchingInvoices && <div className="text-xs text-[var(--sl-muted)]">The backend is fetching emails and running the configured parser and security checks. This can take a while for attachments.</div>}
+              {gmailInvoices.length > 0 && <div className="flex items-center justify-between"><span className="sl-label">Backend scan results</span><span className="text-xs text-[var(--sl-muted)]">{gmailInvoices.length} invoice candidate(s)</span></div>}
+              {gmailInvoices.map((invoice) => <LiveInvoiceCard key={invoice.id} invoice={invoice} />)}
+              {!isFetchingInvoices && !gmailFetchError && gmailInvoices.length === 0 && (
+                <div className="border border-[var(--sl-line)] bg-[var(--sl-cell)] p-6 text-center space-y-2">
+                  <Mail className="w-5 h-5 mx-auto text-[var(--sl-muted)]" />
+                  <p className="text-sm font-semibold text-[var(--sl-ink)]">No invoice results loaded</p>
+                  <p className="text-xs text-[var(--sl-muted)]">Connect Google, enter a Gmail search, then choose Fetch and scan invoices. Non-invoice emails are skipped.</p>
+                </div>
+              )}
             </div>
           )}
 
           {/* Tab 2: Connection Settings */}
           {activeTab === 'connect' && (
-            <form onSubmit={handleConnectSubmit} className="space-y-5">
+            <div className="space-y-5">
               <div className="p-4 border border-[var(--sl-line)] bg-[var(--sl-cell)] space-y-2">
-                <span className="sl-label block">Mailbox Provider Protocol</span>
+                <span className="sl-label block">Google Workspace / Gmail</span>
                 <p className="text-xs text-[var(--sl-soft)]">
-                  Connect company AP email inbox via OAuth2 or secure IMAP. Invoices sent to this address are automatically parsed in a read-only Docker container.
+                  Sign in with Google through the existing Flask backend. InvoiceGuard requests Gmail read-only access and stores the OAuth token locally in the backend data folder.
                 </p>
-
-                <div className="grid grid-cols-3 gap-2 pt-2">
-                  {(['google', 'microsoft', 'imap'] as const).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setProvider(p)}
-                      className={`p-3 text-xs font-bold uppercase tracking-wider border text-center transition-colors ${
-                        provider === p
-                          ? 'border-[var(--sl-accent)] bg-[var(--sl-paper)] text-[var(--sl-ink)]'
-                          : 'border-[var(--sl-line)] text-[var(--sl-muted)] hover:text-[var(--sl-ink)]'
-                      }`}
-                    >
-                      {p === 'google' ? 'Google Workspace' : p === 'microsoft' ? 'Microsoft 365' : 'Custom IMAP'}
-                    </button>
-                  ))}
-                </div>
               </div>
 
-              <div className="space-y-3">
-                <div>
-                  <label className="sl-label block mb-1">Monitored AP Email Address</label>
-                  <input
-                    type="email"
-                    value={inputEmail}
-                    onChange={(e) => setInputEmail(e.target.value)}
-                    required
-                    className="w-full bg-[var(--sl-cell)] border border-[var(--sl-line)] px-3 py-2 text-sm text-[var(--sl-ink)] focus:outline-none focus:border-[var(--sl-accent)]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="sl-label block mb-1">Target Folder / Label</label>
-                    <input
-                      defaultValue="Inbox/Vendor-Invoices"
-                      readOnly
-                      className="w-full bg-[var(--sl-cell)] border border-[var(--sl-line)] px-3 py-2 text-xs text-[var(--sl-muted)]"
-                    />
-                  </div>
-                  <div>
-                    <label className="sl-label block mb-1">Ingestion Frequency</label>
-                    <input
-                      defaultValue="Webhook / Near Real-Time"
-                      readOnly
-                      className="w-full bg-[var(--sl-cell)] border border-[var(--sl-line)] px-3 py-2 text-xs text-[var(--sl-muted)]"
-                    />
-                  </div>
-                </div>
+              <div className="p-4 border border-[var(--sl-line)] bg-[var(--sl-cell)] space-y-1">
+                <span className="sl-label block">Connection status</span>
+                <span className="text-sm font-bold text-[var(--sl-ink)]">
+                  {connectedEmail.status === 'connected' ? connectedEmail.email : connectedEmail.email === 'Backend unavailable' ? 'Backend unavailable' : 'Not connected'}
+                </span>
+                <p className="text-xs text-[var(--sl-muted)]">
+                  Scope: Gmail read-only. This connection setting does not start inbox polling or payment processing.
+                </p>
               </div>
 
               <div className="flex items-center justify-between pt-3 border-t border-[var(--sl-line)]">
                 {connectedEmail.status === 'connected' ? (
                   <button
                     type="button"
-                    onClick={disconnectEmailAccount}
+                    onClick={() => void disconnectEmailAccount()}
                     className="sl-ghost text-[var(--sl-danger)] !border-[var(--sl-danger)] hover:!bg-[var(--sl-danger)] hover:!text-white"
                   >
                     <Unplug className="w-3.5 h-3.5" />
-                    <span>Disconnect Mailbox</span>
+                    <span>Disconnect Google Account</span>
                   </button>
                 ) : (
                   <div />
                 )}
 
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={onClose} className="sl-ghost">
-                    Cancel
+                  <button type="button" onClick={() => void refreshGmailConnection()} className="sl-ghost">
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Refresh Status</span>
                   </button>
-                  <button type="submit" className="sl-btn">
-                    <span>Save &amp; Connect Mailbox →</span>
+                  <button type="button" onClick={handleGoogleConnect} className="sl-btn">
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>{connectedEmail.status === 'connected' ? 'Reconnect with Google' : 'Continue with Google'}</span>
                   </button>
                 </div>
               </div>
-            </form>
+            </div>
           )}
 
           {/* Tab 3: Sandbox Text Tester */}
           {activeTab === 'tester' && (
             <div className="space-y-4 text-xs">
               <div className="p-3 border border-[var(--sl-line)] bg-[var(--sl-cell)] text-xs text-[var(--sl-soft)]">
-                Directly paste custom email bodies or extracted PDF text to test Prompt Guard 2 heuristics in isolation.
+                Paste text to scan with the backend Prompt Guard 2 model and deterministic injection rules. Text is scanned, never executed.
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -380,7 +308,10 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
                     </span>
                     <span>Score: {(result.score * 100).toFixed(1)}%</span>
                   </div>
+                  <p className="text-xs text-[var(--sl-soft)]">Scan status: <strong>{result.status || 'unknown'}</strong>{typeof result.chunksScanned === 'number' ? ` | ${result.chunksScanned} chunk(s) scanned` : ''}{typeof result.threshold === 'number' ? ` | threshold ${(result.threshold * 100).toFixed(0)}%` : ''}</p>
                   <p className="text-xs text-[var(--sl-soft)]">{result.explanation}</p>
+                  {result.detectedSignals.length > 0 && <ul className="list-disc pl-4 text-xs text-[var(--sl-soft)]">{result.detectedSignals.map((signal, index) => <li key={`signal-${index}`}>{signal}</li>)}</ul>}
+                  {result.findingChunks?.map((finding) => <p key={`chunk-${finding.chunk}`} className="text-xs text-[var(--sl-danger)]">Flagged chunk {finding.chunk}: {(finding.malicious_score * 100).toFixed(1)}%{finding.text ? ` | ${finding.text}` : ''}</p>)}
                 </div>
               )}
 
@@ -390,7 +321,7 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
                 </button>
                 <button onClick={handleScan} disabled={scanning} className="sl-btn">
                   <Play className="w-3 h-3 fill-current" />
-                  <span>Run Security Scan →</span>
+                  <span>Run Security Scan</span>
                 </button>
               </div>
             </div>

@@ -11,6 +11,12 @@ export default defineConfig({
       description: 'Security runtime harness for AI invoice-processing agents with isolated extraction, prompt injection defense, policy gates, and human approval.',
     },
   },
+  server: {
+    proxy: {
+      '/api': 'http://127.0.0.1:5000',
+      '/connect': 'http://127.0.0.1:5000',
+    },
+  },
   resolve: {
     alias: {
       '@': './src',
