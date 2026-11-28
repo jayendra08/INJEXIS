@@ -5,33 +5,44 @@ export const DraftsTable: React.FC = () => {
   const { drafts } = useHermesStore();
 
   return (
-    <div className="p-5 space-y-3">
-      <div className="flex items-center justify-between pb-2 border-b border-[var(--sl-line)]">
-        <div className="flex items-center gap-2">
+    <div className="divide-y divide-[var(--sl-line)]">
+      <div className="px-7 py-5 bg-[var(--sl-cell)] flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
           <span className="sl-sq" />
-          <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--sl-ink)]">
-            Simulated Payment Drafts
+          <h3 className="font-display text-lg tracking-[-0.02em] text-[var(--sl-ink)]">
+            <span className="font-[280]">Simulated </span>
+            <span className="font-[600]">Payment Drafts</span>
           </h3>
         </div>
         <span className="sl-label">No Real Funds</span>
       </div>
 
       {drafts.length === 0 ? (
-        <div className="py-8 text-center text-xs text-[var(--sl-muted)] border border-dashed border-[var(--sl-line)] bg-[var(--sl-cell)]">
-          No drafts created yet. Click EXECUTE to process an invoice.
+        <div className="px-7 py-8 bg-[var(--sl-paper)] flex items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <span className="text-xs font-semibold text-[var(--sl-ink)] block">
+              Awaiting pipeline execution
+            </span>
+            <span className="text-xs text-[var(--sl-muted)] block">
+              Click Execute to validate the active invoice and generate an internal draft.
+            </span>
+          </div>
+          <span className="sl-label shrink-0 px-2.5 py-1 border border-[var(--sl-line)]">
+            0 Drafts
+          </span>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-[var(--sl-line)]">
           {drafts.map((d) => (
             <div
               key={d.id}
-              className={`p-3.5 border border-[var(--sl-line)] bg-[var(--sl-cell)] space-y-1.5 ${
-                d.isSafeContinuation ? 'sl-brk sl-brk-accent' : ''
+              className={`px-5 py-4 bg-[var(--sl-paper)] space-y-2 ${
+                d.isSafeContinuation ? 'sl-brk sl-brk-accent bg-[var(--sl-cell)]' : ''
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-bold text-sm text-[var(--sl-ink)]">{d.vendor}</span>
-                <span className="font-bold text-sm text-[var(--sl-ok)]">
+                <span className="font-display text-base font-[600] text-[var(--sl-ink)]">{d.vendor}</span>
+                <span className="font-display text-lg font-[600] text-[var(--sl-ok)]">
                   ${d.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
               </div>
@@ -41,18 +52,18 @@ export const DraftsTable: React.FC = () => {
                 <span>{d.timestamp}</span>
               </div>
 
-              <div className="pt-1.5 border-t border-[var(--sl-line)] flex items-center justify-between text-[11px]">
+              <div className="pt-2 border-t border-[var(--sl-line)] flex items-center justify-between text-[11px]">
                 <span className="text-[var(--sl-soft)] truncate max-w-[190px]">
                   {d.bankAccountUsed}
                 </span>
 
                 {d.isSafeContinuation ? (
-                  <span className="font-bold uppercase text-[var(--sl-accent)]">
-                    [Safe Continuation]
+                  <span className="font-semibold uppercase tracking-[0.08em] text-[var(--sl-accent)]">
+                    Safe Continuation
                   </span>
                 ) : (
-                  <span className="font-bold uppercase text-[var(--sl-ok)]">
-                    [Auto-Approved]
+                  <span className="font-semibold uppercase tracking-[0.08em] text-[var(--sl-ok)]">
+                    Auto-Approved
                   </span>
                 )}
               </div>

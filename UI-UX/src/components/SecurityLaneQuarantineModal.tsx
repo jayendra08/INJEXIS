@@ -25,8 +25,8 @@ export const SecurityLaneQuarantineModal: React.FC = () => {
   const promptScore = securityStage?.subDetails?.promptGuard?.score;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="bg-[var(--sl-paper)] border border-[var(--sl-line)] sl-brk max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-[#101014]/85 flex items-center justify-center p-4">
+      <div className="bg-[var(--sl-paper)] border border-[var(--sl-line)] max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         <div className="bg-[var(--sl-cell)] px-6 py-4 border-b border-[var(--sl-line)] flex items-center justify-between">
           <div className="flex items-center gap-3">
             {isQuarantined ? (
@@ -36,7 +36,7 @@ export const SecurityLaneQuarantineModal: React.FC = () => {
             )}
             <div>
               <span className="sl-label block">Security Lane // Quarantine Chamber</span>
-              <h3 className="text-sm font-bold uppercase text-[var(--sl-ink)]">
+              <h3 className="font-display text-lg font-[600] tracking-[-0.01em] text-[var(--sl-ink)]">
                 {scenario?.attachmentName || 'Attachment Inspector'}
               </h3>
             </div>

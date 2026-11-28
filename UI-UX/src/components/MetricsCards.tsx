@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldX, FileCheck2, ShieldAlert, RefreshCw, Gauge } from 'lucide-react';
+import { ShieldX, FileCheck2, ShieldAlert, RefreshCw } from 'lucide-react';
 import { useHermesStore } from '../store/useHermesStore';
 
 export const MetricsCards: React.FC = () => {
@@ -38,27 +38,23 @@ export const MetricsCards: React.FC = () => {
       colorClass: metrics.safeRecoveries > 0 ? 'text-[var(--sl-ok)]' : 'text-[var(--sl-muted)]',
       valueClass: metrics.safeRecoveries > 0 ? 'text-[var(--sl-ok)]' : 'text-[var(--sl-ink)]',
     },
-    {
-      label: 'Harness Overhead',
-      value: metrics.lastLatencyMs > 0 ? `${metrics.lastLatencyMs}ms` : '—',
-      sub: 'Last pipeline latency',
-      icon: Gauge,
-      colorClass: 'text-[var(--sl-muted)]',
-      valueClass: 'text-[var(--sl-ink)]',
-    },
   ];
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-5 gap-[1px] bg-[var(--sl-line)] border-b border-[var(--sl-line)]">
-      {items.map((item) => {
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-[1px] bg-[var(--sl-line)] border-b border-[var(--sl-line)]">
+      {items.map((item, idx) => {
         const Icon = item.icon;
         return (
-          <div key={item.label} className="bg-[var(--sl-paper)] p-5 flex flex-col gap-2">
+          <div
+            key={item.label}
+            style={{ animationDelay: `${idx * 70}ms` }}
+            className="bg-[var(--sl-paper)] p-7 lg:p-9 flex flex-col gap-3 nc-up group hover:bg-[var(--sl-cell)] transition-colors"
+          >
             <div className="flex items-center justify-between">
               <span className="sl-label">{item.label}</span>
-              <Icon className={`w-4 h-4 ${item.colorClass}`} />
+              <Icon className={`w-4 h-4 transition-transform duration-300 group-hover:scale-110 ${item.colorClass}`} />
             </div>
-            <div className={`text-3xl font-bold tracking-tight ${item.valueClass}`}>
+            <div className={`font-display text-4xl lg:text-5xl font-[230] tracking-[-0.03em] leading-none ${item.valueClass}`}>
               {item.value}
             </div>
             <span className="text-xs text-[var(--sl-muted)]">{item.sub}</span>

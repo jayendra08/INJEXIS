@@ -1,19 +1,48 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ShieldAlert, ShieldCheck, Lock } from 'lucide-react';
 import { useHermesStore } from '../../store/useHermesStore';
 import { SCENARIOS } from '../../data/mockScenarios';
+import { NocturnaStar } from '../NocturnaStar';
 
 export const QuarantineView: React.FC = () => {
   const { activeScenarioId, stages, detectorBypass } = useHermesStore();
+  const [activeRoom, setActiveRoom] = useState(0);
   const securityStage = stages.find((s) => s.id === '04_SECURITY_LANE');
   const isQuarantined = securityStage?.subDetails?.policyRouter?.decision === 'QUARANTINE_ATTACHMENT';
   const scenario = SCENARIOS.find((s) => s.id === activeScenarioId);
   const promptScore = securityStage?.subDetails?.promptGuard?.score;
 
+  const rooms = [
+    {
+      num: '01',
+      title: 'Docker Sandbox',
+      sub: 'Read-only mount, network-disabled attachment parsing',
+      status: 'ISOLATED',
+    },
+    {
+      num: '02',
+      title: 'Layout Heuristics',
+      sub: 'PyMuPDF scan for white-on-white & 0.15pt off-page text',
+      status: isQuarantined ? 'FLAGGED' : 'READY',
+    },
+    {
+      num: '03',
+      title: 'Prompt Guard 2',
+      sub: 'Chunked classifier scoring adversarial instruction risk',
+      status: promptScore ? `${(promptScore * 100).toFixed(1)}%` : 'STANDBY',
+    },
+    {
+      num: '04',
+      title: 'Action Policy Gate',
+      sub: 'Pre-execution ERP verification & one-time hash lock',
+      status: 'ENFORCED',
+    },
+  ];
+
   return (
-    <div className="p-5 space-y-5 flex-1">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--sl-line)]">
-        <div className="flex items-center gap-2.5">
+    <div className="p-7 lg:p-10 space-y-8 flex-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--sl-line)]">
+        <div className="flex items-center gap-3">
           {isQuarantined ? (
             <ShieldAlert className="w-5 h-5 text-[var(--sl-accent)]" />
           ) : (
@@ -21,12 +50,13 @@ export const QuarantineView: React.FC = () => {
           )}
           <div>
             <span className="sl-label block">Post-Extraction Security Lane</span>
-            <h2 className="text-base font-bold uppercase text-[var(--sl-ink)]">
-              Quarantine &amp; Layout Inspector
+            <h2 className="font-display text-2xl tracking-[-0.02em] text-[var(--sl-ink)] mt-0.5">
+              <span className="font-[280]">Quarantine &amp; </span>
+              <span className="font-[600]">Layout Inspector</span>
             </h2>
           </div>
         </div>
-        <span className="text-xs px-3 py-1 border border-[var(--sl-line)] bg-[var(--sl-cell)] text-[var(--sl-ink)]">
+        <span className="text-xs px-3 py-1.5 border border-[var(--sl-line)] bg-[var(--sl-cell)] text-[var(--sl-ink)]">
           File: {scenario?.attachmentName}
         </span>
       </div>
@@ -91,6 +121,52 @@ export const QuarantineView: React.FC = () => {
           </p>
         </div>
       )}
+      {/* Nocturna 4-Room Night Screen Lamp Grid */}
+      <div className="border border-[var(--sl-line)] bg-[#101014] text-white">
+        <div className="px-5 py-3 border-b border-white/15 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <NocturnaStar className="w-4 h-4 text-[var(--sl-accent)]" />
+            <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-[#a9abb6]">
+              Four Defense Chambers // Hover to Illuminate
+            </span>
+          </div>
+          <span className="text-[11px] uppercase tracking-[0.09em] text-[var(--sl-accent)] font-semibold">
+            Night Veil Active
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[1px] bg-white/15">
+          {rooms.map((room, idx) => {
+            const lit = activeRoom === idx;
+            return (
+              <div
+                key={room.num}
+                onMouseEnter={() => setActiveRoom(idx)}
+                className={`p-5 relative overflow-hidden transition-colors duration-300 cursor-default ${
+                  lit ? 'bg-[#17171d]' : 'bg-[#101014]'
+                }`}
+              >
+                {/* Coral Lamp */}
+                <div
+                  className={`pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full nc-glow transition-opacity duration-500 ${
+                    lit ? 'opacity-80' : 'opacity-10'
+                  }`}
+                />
+                <div className="relative z-10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-2xl font-[280] text-[#a9abb6]">{room.num}</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.09em] px-2 py-0.5 border border-white/20 text-[var(--sl-accent)]">
+                      {room.status}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-lg font-[600] text-white">{room.title}</h3>
+                  <p className="text-xs text-[#a9abb6] leading-relaxed">{room.sub}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 };

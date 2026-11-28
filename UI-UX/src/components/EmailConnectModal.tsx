@@ -89,18 +89,19 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="bg-[var(--sl-paper)] border border-[var(--sl-line)] sl-brk max-w-3xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 bg-[#101014]/85 flex items-center justify-center p-4">
+      <div className="bg-[var(--sl-paper)] border border-[var(--sl-line)] max-w-3xl w-full overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="bg-[var(--sl-cell)] px-6 py-4 border-b border-[var(--sl-line)] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-[var(--sl-accent)] flex items-center justify-center text-[var(--sl-on-accent)] font-bold shrink-0">
+            <div className="w-9 h-9 bg-[var(--sl-accent)] flex items-center justify-center text-[#101014] font-bold shrink-0">
               <Mail className="w-4 h-4" />
             </div>
             <div>
               <span className="sl-label block text-xs">Email Integration // Automated Ingestion</span>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--sl-ink)]">
-                Vendor Email &amp; Attachment Ingestion
+              <h3 className="font-display text-lg tracking-[-0.01em] text-[var(--sl-ink)]">
+                <span className="font-[280]">Vendor Email &amp; </span>
+                <span className="font-[600]">Attachment Ingestion</span>
               </h3>
             </div>
           </div>
@@ -277,7 +278,7 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
                 </div>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
                   <label className="sl-label block mb-1">Monitored AP Email Address</label>
                   <input
@@ -285,17 +286,17 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
                     value={inputEmail}
                     onChange={(e) => setInputEmail(e.target.value)}
                     required
-                    className="w-full bg-[var(--sl-cell)] border border-[var(--sl-line)] px-3 py-2 text-sm text-[var(--sl-ink)] focus:outline-none focus:border-[var(--sl-accent)]"
+                    className="nc-input"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="sl-label block mb-1">Target Folder / Label</label>
                     <input
                       defaultValue="Inbox/Vendor-Invoices"
                       readOnly
-                      className="w-full bg-[var(--sl-cell)] border border-[var(--sl-line)] px-3 py-2 text-xs text-[var(--sl-muted)]"
+                      className="nc-input text-xs text-[var(--sl-muted)]"
                     />
                   </div>
                   <div>
@@ -303,7 +304,7 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
                     <input
                       defaultValue="Webhook / Near Real-Time"
                       readOnly
-                      className="w-full bg-[var(--sl-cell)] border border-[var(--sl-line)] px-3 py-2 text-xs text-[var(--sl-muted)]"
+                      className="nc-input text-xs text-[var(--sl-muted)]"
                     />
                   </div>
                 </div>
@@ -342,13 +343,13 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
                 Directly paste custom email bodies or extracted PDF text to test Prompt Guard 2 heuristics in isolation.
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="sl-label block mb-1">Sender Email</label>
                   <input
                     value={sender}
                     onChange={(e) => setSender(e.target.value)}
-                    className="w-full bg-[var(--sl-cell)] border border-[var(--sl-line)] px-3 py-2 text-[var(--sl-ink)] focus:outline-none focus:border-[var(--sl-accent)] text-xs"
+                    className="nc-input text-xs"
                   />
                 </div>
                 <div>
@@ -356,7 +357,7 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
                   <input
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    className="w-full bg-[var(--sl-cell)] border border-[var(--sl-line)] px-3 py-2 text-[var(--sl-ink)] focus:outline-none focus:border-[var(--sl-accent)] text-xs"
+                    className="nc-input text-xs"
                   />
                 </div>
               </div>
@@ -367,7 +368,7 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
                   rows={5}
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  className="w-full bg-[var(--sl-cell)] border border-[var(--sl-line)] p-3 text-xs text-[var(--sl-ink)] focus:outline-none focus:border-[var(--sl-accent)]"
+                  className="nc-input min-h-[112px] resize-y text-xs"
                 />
               </div>
 

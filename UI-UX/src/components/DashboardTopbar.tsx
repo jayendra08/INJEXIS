@@ -1,8 +1,7 @@
-import React from 'react';
-import { Play, RotateCcw, Sliders, Mail, RefreshCw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Play, Mail } from 'lucide-react';
 import { useHermesStore } from '../store/useHermesStore';
-import { SCENARIOS } from '../data/mockScenarios';
-import { ScenarioId } from '../types';
+import { useHideOnScroll } from '../hooks/useNocturnaScroll';
 
 export type NavTab = 'pipeline' | 'quarantine' | 'vendors' | 'audit';
 
@@ -10,6 +9,7 @@ interface DashboardTopbarProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   onOpenEmailModal: () => void;
+  onExecute?: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
 }
@@ -18,17 +18,13 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   activeTab,
   onSelectTab,
   onOpenEmailModal,
+  onExecute,
   theme,
   onToggleTheme,
 }) => {
   const {
-    activeScenarioId,
-    setScenario,
-    detectorBypass,
-    toggleDetectorBypass,
     isRunning,
     runFullPipeline,
-    resetPipeline,
     isPausedForApproval,
     activeDecisionCard,
     stages,
@@ -36,7 +32,6 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     connectedEmail,
   } = useHermesStore();
 
-  const activeScenario = SCENARIOS.find((s) => s.id === activeScenarioId);
   const isQuarantined = stages.some(
     (s) => s.id === '04_SECURITY_LANE' && s.subDetails?.policyRouter?.decision === 'QUARANTINE_ATTACHMENT'
   );
@@ -49,53 +44,63 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     { id: 'audit', label: 'Drafts & Audit', badge: drafts.length || undefined },
   ];
 
+  const isHeaderHidden = useHideOnScroll();
+
   return (
-    <header className="sticky top-0 z-40 bg-[var(--sl-paper)] border-b border-[var(--sl-line)]">
+    <header
+      className={`sticky top-0 z-40 bg-[var(--sl-paper)] border-b border-[var(--sl-line)] transition-transform duration-500 ease-[cubic-bezier(0.7,0,0.2,1)] ${
+        isHeaderHidden ? '-translate-y-full' : 'translate-y-0'
+      }`}
+    >
       {/* Row 1: Brand + Tabs + Primary Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-[var(--sl-line)]">
+      <div className="flex flex-wrap items-center justify-between gap-4 px-5 min-h-[72px] py-3">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-            {/* Custom High-Tech Cyber Security Logo */}
             <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
               <img
                 src="/injexis-logo.png"
                 alt="INJEXIS Logo"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
                 onError={(e) => {
                   (e.target as HTMLImageElement).src = './injexis-logo.png';
                 }}
               />
             </div>
 
-            <div>
-              <span className="sl-label block text-[10px] tracking-widest text-[var(--sl-accent)] font-bold leading-tight">
-                AI SECURITY RUNTIME
-              </span>
-              <span className="text-xl sm:text-2xl font-black tracking-tight uppercase text-[var(--sl-ink)] block leading-none mt-0.5">
-                INJEXIS
+            <div className="flex flex-col">
+              <div className="flex items-center gap-1.5">
+                <span className="sl-sq" />
+                <span className="sl-label block text-[10px] leading-tight">
+                  AI Security Runtime
+                </span>
+              </div>
+              <span className="font-display text-2xl leading-none mt-0.5 tracking-[-0.03em] text-[var(--sl-ink)]">
+                <span className="font-[280]">INJEXIS</span>
               </span>
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-1" aria-label="Views">
+          <nav className="hidden md:flex items-center gap-1 border-l border-[var(--sl-line)] pl-5" aria-label="Views">
             {tabs.map((t) => {
               const active = activeTab === t.id;
               return (
                 <button
                   key={t.id}
                   onClick={() => onSelectTab(t.id)}
-                  className={`px-4 py-2 text-sm uppercase tracking-wider font-bold transition-colors flex items-center gap-2 border ${
+                  className={`px-4 py-2 text-[12px] uppercase tracking-[0.09em] font-semibold transition-colors flex items-center gap-2 border ${
                     active
-                      ? 'bg-[var(--sl-cell)] text-[var(--sl-ink)] border-[var(--sl-line)]'
-                      : 'border-transparent text-[var(--sl-muted)] hover:text-[var(--sl-ink)]'
+                      ? 'bg-[var(--sl-ink)] text-[var(--sl-paper)] border-[var(--sl-ink)]'
+                      : 'border-transparent text-[var(--sl-muted)] hover:text-[var(--sl-ink)] hover:border-[var(--sl-line)]'
                   }`}
                 >
                   <span>{t.label}</span>
                   {t.badge !== undefined && (
                     <span
-                      className={`px-1.5 py-0.5 text-[10px] font-bold ${
+                      className={`px-1.5 py-0.5 text-[10px] font-semibold ${
                         t.alert
-                          ? 'bg-[var(--sl-accent)] text-[var(--sl-on-accent)]'
+                          ? 'bg-[var(--sl-accent)] text-[#101014]'
+                          : active
+                          ? 'bg-[var(--sl-paper)]/20 text-[var(--sl-paper)]'
                           : 'bg-[var(--sl-faint)] text-[var(--sl-soft)]'
                       }`}
                     >
@@ -126,7 +131,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="sl-ghost !px-2.5"
+            className="sl-ghost !px-3"
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
             title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
           >
@@ -137,7 +142,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           </button>
 
           <button
-            onClick={runFullPipeline}
+            onClick={onExecute ?? runFullPipeline}
             disabled={isRunning || isPausedForApproval}
             className="sl-btn"
           >
@@ -150,16 +155,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         </div>
       </div>
 
-
-
       {/* Mobile View Switcher */}
       <div className="flex md:hidden border-t border-[var(--sl-line)] overflow-x-auto">
         {tabs.map((t) => (
           <button
             key={t.id}
             onClick={() => onSelectTab(t.id)}
-            className={`flex-1 py-2.5 px-3 text-xs uppercase tracking-wider font-bold whitespace-nowrap border-r last:border-r-0 border-[var(--sl-line)] ${
-              activeTab === t.id ? 'bg-[var(--sl-cell)] text-[var(--sl-ink)]' : 'text-[var(--sl-muted)]'
+            className={`flex-1 py-2.5 px-3 text-[12px] uppercase tracking-[0.09em] font-semibold whitespace-nowrap border-r last:border-r-0 border-[var(--sl-line)] ${
+              activeTab === t.id ? 'bg-[var(--sl-ink)] text-[var(--sl-paper)]' : 'text-[var(--sl-muted)]'
             }`}
           >
             {t.label}

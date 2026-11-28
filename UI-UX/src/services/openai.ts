@@ -1,5 +1,5 @@
 /**
- * InvoiceGuard AI & Security Evaluation Service
+ * INJEXIS AI & Security Evaluation Service
  * Evaluates document layout, detects prompt injections, and validates tool permissions.
  */
 

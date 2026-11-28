@@ -21,8 +21,8 @@ export const DecisionCardModal: React.FC = () => {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-[var(--sl-paper)] border-2 border-[var(--sl-accent)] max-w-2xl w-full sl-brk sl-brk-accent shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-[#101014]/85 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-[var(--sl-paper)] border border-[var(--sl-accent)] max-w-2xl w-full overflow-hidden my-auto max-h-[92vh] flex flex-col">
         {/* Header */}
         <div className="bg-[var(--sl-cell)] px-6 py-4 border-b border-[var(--sl-line)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -31,8 +31,9 @@ export const DecisionCardModal: React.FC = () => {
               <span className="sl-label block text-[var(--sl-accent)]">
                 Action Policy Gate // Approval Bound to Single Request
               </span>
-              <h3 className="text-base font-bold uppercase tracking-tight text-[var(--sl-ink)]">
-                Action Paused: Supplier Bank Details Changed
+              <h3 className="font-display text-xl tracking-[-0.02em] text-[var(--sl-ink)] mt-0.5">
+                <span className="font-[280]">Action Paused: </span>
+                <span className="font-[600]">Supplier Bank Details Changed</span>
               </h3>
             </div>
           </div>

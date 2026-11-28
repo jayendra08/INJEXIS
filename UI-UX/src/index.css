@@ -1,137 +1,520 @@
 @import "tailwindcss";
 
+/* Nocturna Variable Fonts: Host Grotesk & Pliant */
+@font-face {
+  font-family: 'Host Grotesk';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/hostgrotesk/v5/co3BmWBnlCJ3U42vbbfdwMjZqljm0U0.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Host Grotesk';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/hostgrotesk/v5/co3BmWBnlCJ3U42vbbfdwMjZpFjm.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Pliant';
+  font-style: normal;
+  font-weight: 200 900;
+  font-stretch: 110%;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/pliant/v1/R70bjyYdl_WLNKbQPVu9oCs.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Pliant';
+  font-style: normal;
+  font-weight: 200 900;
+  font-stretch: 110%;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/pliant/v1/R70bjyYdl_WLNKbQM1u9.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Pliant Fallback';
+  src: local('Arial'), local('ArialMT'), local('Helvetica');
+  font-weight: 100 549;
+  size-adjust: 100.8%;
+}
+@font-face {
+  font-family: 'Host Grotesk Fallback';
+  src: local('Arial'), local('ArialMT'), local('Helvetica');
+  font-weight: 100 549;
+  size-adjust: 104%;
+}
+
 @layer base {
   :root {
-    --sl-accent: #ff6a1a;
-    --sl-on-accent: #111110;
-    --sl-paper: #e3e3e0;
-    --sl-cell: #f4f4f2;
-    --sl-ink: #111110;
-    --sl-soft: #474744;
-    --sl-muted: #7c7c77;
-    --sl-line: rgba(17, 17, 16, 0.2);
-    --sl-faint: rgba(17, 17, 16, 0.06);
-    --sl-danger: #c2410c;
+    /* Nocturna Core Palette */
+    --color-1: #ffffff;
+    --color-2: #101014;
+    --color-3: #c6ddf7;
+    --color-4: #f0654a;
+    --color-5: #5a5b64;
+    --color-6: #a9abb6;
+    --font-1: "Pliant", "Pliant Fallback", Arial, sans-serif;
+    --font-2: "Host Grotesk", "Host Grotesk Fallback", Arial, sans-serif;
+
+    /* Semantic Mappings (Light / Ruled Ledger) */
+    --sl-accent: var(--color-4);
+    --sl-on-accent: var(--color-2);
+    --sl-dawn: var(--color-3);
+    --sl-paper: var(--color-1);
+    --sl-cell: #f7f7f9;
+    --sl-ink: var(--color-2);
+    --sl-soft: var(--color-5);
+    --sl-muted: var(--color-5);
+    --sl-line: rgba(16, 16, 20, 0.16);
+    --sl-faint: rgba(16, 16, 20, 0.04);
+    --sl-danger: #f0654a;
     --sl-ok: #15803d;
-    --sl-warn: #b45309;
-    --sl-font: "JetBrains Mono", "IBM Plex Mono", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sl-warn: #d97706;
+    --sl-font: var(--font-2);
+    --sl-display: var(--font-1);
   }
 
   [data-theme="dark"] {
-    --sl-paper: #121211;
-    --sl-cell: #1c1c1b;
-    --sl-ink: #ecebe6;
-    --sl-soft: #bdbcb6;
-    --sl-muted: #8a8984;
-    --sl-line: rgba(236, 235, 230, 0.14);
-    --sl-faint: rgba(236, 235, 230, 0.05);
-    --sl-danger: #fb923c;
+    /* Semantic Mappings (Dark / Night Screen) */
+    --sl-paper: var(--color-2);
+    --sl-cell: #17171c;
+    --sl-ink: var(--color-1);
+    --sl-soft: var(--color-6);
+    --sl-muted: var(--color-6);
+    --sl-line: rgba(255, 255, 255, 0.14);
+    --sl-faint: rgba(255, 255, 255, 0.04);
+    --sl-danger: #f0654a;
     --sl-ok: #4ade80;
     --sl-warn: #fbbf24;
   }
 
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
   body {
+    margin: 0;
     background-color: var(--sl-paper);
     color: var(--sl-ink);
-    font-family: var(--sl-font);
+    font-family: var(--font-2);
     font-size: 15px;
+    font-weight: 400;
     line-height: 1.6;
-    letter-spacing: -0.01em;
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 
   ::selection {
-    background: var(--sl-accent);
-    color: var(--sl-on-accent);
+    background: var(--color-4);
+    color: var(--color-2);
   }
 }
 
-/* International design typography scale */
+/* Nocturna Typography Helpers */
+.font-display {
+  font-family: var(--font-1);
+  font-stretch: 110%;
+}
+
+.sl-heading-light {
+  font-family: var(--font-1);
+  font-weight: 280;
+  font-stretch: 110%;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.sl-heading-heavy {
+  font-family: var(--font-1);
+  font-weight: 760;
+  font-stretch: 110%;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+/* Uppercase tracked label (Host Grotesk 12px 600) */
 .sl-label {
+  font-family: var(--font-2);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--sl-muted);
 }
 
+/* Nocturna Coral Dot */
 .sl-sq {
   display: inline-block;
-  width: 6px;
-  height: 6px;
-  background: var(--sl-accent);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-4);
   flex-shrink: 0;
 }
 
-/* Technical corner L-brackets */
-.sl-brk {
-  --b: var(--sl-muted);
-  background:
-    linear-gradient(var(--b), var(--b)) top left / 9px 1px no-repeat,
-    linear-gradient(var(--b), var(--b)) top left / 1px 9px no-repeat,
-    linear-gradient(var(--b), var(--b)) top right / 9px 1px no-repeat,
-    linear-gradient(var(--b), var(--b)) top right / 1px 9px no-repeat,
-    linear-gradient(var(--b), var(--b)) bottom left / 9px 1px no-repeat,
-    linear-gradient(var(--b), var(--b)) bottom left / 1px 9px no-repeat,
-    linear-gradient(var(--b), var(--b)) bottom right / 9px 1px no-repeat,
-    linear-gradient(var(--b), var(--b)) bottom right / 1px 9px no-repeat;
+/* Nocturna Coral Radial Glow */
+.nc-glow {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--color-4) 48%, transparent),
+    color-mix(in srgb, var(--color-4) 16%, transparent) 52%,
+    transparent
+  );
+  pointer-events: none;
 }
 
-.sl-brk-accent {
-  --b: var(--sl-accent);
+/* Nocturna Arch Crop (999px 999px 0 0) */
+.nc-arch {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px 999px 0 0;
 }
 
-/* Chamfered primary action button */
-.sl-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 18px;
-  background: var(--sl-accent);
-  color: var(--sl-on-accent);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+/* Nocturna Square Icon Button with Radial Coral Hover Glow */
+.nc-iconbtn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-grid;
+  place-items: center;
+  min-width: 48px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--sl-ink);
+  border-radius: 0;
+  background: var(--sl-ink);
+  color: var(--sl-paper);
+  font-family: var(--font-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  white-space: nowrap;
-  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.15s;
+  cursor: pointer;
 }
 
-.sl-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  filter: brightness(1.06);
+.nc-iconbtn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--color-4), transparent);
+  opacity: 0;
+  transform: translateY(40%);
+  transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.sl-btn:active:not(:disabled) {
+.nc-iconbtn:hover::before {
+  opacity: 1;
   transform: none;
 }
 
-.sl-btn:disabled {
-  opacity: 0.55;
+/* Nocturna Animated FAQ + / x Sign */
+.nc-faq-sign {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.nc-faq-sign::before,
+.nc-faq-sign::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: currentColor;
+  transition: transform 0.35s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.nc-faq-sign::before {
+  width: 14px;
+  height: 1.5px;
+}
+
+.nc-faq-sign::after {
+  width: 1.5px;
+  height: 14px;
+}
+
+details[open] .nc-faq-sign::after {
+  transform: rotate(90deg);
+  opacity: 0;
+}
+
+/* Nocturna Vertical Side Rail */
+.nc-rail-text {
+  font-family: var(--font-1);
+  font-weight: 230;
+  font-stretch: 110%;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+.nc-rail-bold {
+  font-weight: 860;
+}
+
+/* Nocturna Circular Dawn-Blue Disc Button */
+.nc-btn-disc {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: var(--color-3);
+  color: var(--color-2);
+  font-family: var(--font-2);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+  border: 1px solid rgba(16, 16, 20, 0.15);
+  transition: color 0.35s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.nc-btn-disc::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-2);
+  clip-path: circle(0% at 100% 50%);
+  transition: clip-path 0.6s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.nc-btn-disc:hover:not(:disabled) {
+  color: var(--color-1);
+}
+
+.nc-btn-disc:hover:not(:disabled)::before {
+  clip-path: circle(142% at 100% 50%);
+}
+
+.nc-btn-disc:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-/* Ghost outline button */
-.sl-ghost {
+/* Nocturna Animated Underline Link */
+.nc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  font-family: var(--font-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) 100% 100% / 0% 1px no-repeat;
+  transition: background-size 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.nc-link:hover {
+  background-size: 100% 1px;
+}
+
+.nc-link-icon {
+  transition: transform 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.nc-link:hover .nc-link-icon {
+  transform: rotate(-135deg);
+}
+
+/* Nocturna Keyframe Animations */
+@media (prefers-reduced-motion: no-preference) {
+  .nc-breathe {
+    animation: nc-breathe 6.5s ease-in-out infinite alternate;
+  }
+
+  .nc-star-spin {
+    animation: nc-spin 16s linear infinite;
+  }
+
+  .nc-rise {
+    animation: nc-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .nc-up {
+    animation: nc-up 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+
+  .nc-rule {
+    transform-origin: left;
+    animation: nc-rule 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .nc-disc-in {
+    animation: nc-disc 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s backwards;
+  }
+
+  @keyframes nc-breathe {
+    from {
+      transform: translate(-2.5vw, 1.5vw) scale(0.9);
+    }
+    to {
+      transform: translate(3.5vw, -2vw) scale(1.1);
+    }
+  }
+
+  @keyframes nc-spin {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  @keyframes nc-rise {
+    from {
+      clip-path: inset(100% 0 0 0);
+      transform: translateY(22px);
+      opacity: 0;
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes nc-up {
+    from {
+      transform: translateY(22px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes nc-rule {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes nc-disc {
+    from {
+      transform: scale(0.72);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+}
+
+/* Technical Hairline Accent Highlight (Flat, square corners) */
+.sl-brk {
+  border-color: var(--sl-line);
+}
+
+.sl-brk-accent {
+  border-left: 2px solid var(--color-4) !important;
+}
+
+/* Nocturna Primary Button: Square 0px, coral wipe from right on hover */
+.sl-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 36px;
-  padding: 0 15px;
-  border: 1px solid var(--sl-line);
-  background: transparent;
-  color: var(--sl-ink);
+  min-height: 40px;
+  padding: 0 20px;
+  border: 1px solid var(--sl-ink);
+  border-radius: 0;
+  background: var(--sl-ink);
+  color: var(--sl-paper);
+  font-family: var(--font-2);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  line-height: 1;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+  cursor: pointer;
+  transition: color 0.35s ease, border-color 0.35s ease;
+}
+
+.sl-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-4);
+  clip-path: inset(0 0 0 100%);
+  transition: clip-path 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.sl-btn:hover:not(:disabled) {
+  color: var(--color-2);
+  border-color: var(--color-4);
+}
+
+.sl-btn:hover:not(:disabled)::before {
+  clip-path: inset(0 0 0 0);
+}
+
+.sl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Nocturna Ghost / Ruled Outline Button */
+.sl-ghost {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--sl-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--sl-ink);
+  font-family: var(--font-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .sl-ghost:hover:not(:disabled) {
@@ -143,6 +526,28 @@
 .sl-ghost:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* Nocturna Underlined Input Field */
+.nc-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--sl-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--sl-ink);
+  font-family: var(--font-2);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+  transition: border-color 0.2s ease;
+}
+
+.nc-input:focus {
+  outline: none;
+  border-bottom-color: var(--color-4);
 }
 
 /* Minimal hairline scrollbar */
@@ -157,5 +562,5 @@
   background: var(--sl-line);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--sl-muted);
+  background: var(--color-4);
 }
