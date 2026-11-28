@@ -58,7 +58,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             <span className="w-2.5 h-2.5 bg-[var(--sl-accent)] shrink-0" />
             <div>
               <span className="sl-label block text-xs tracking-widest text-[var(--sl-muted)] leading-tight">
-                INJEXIS // HARNESS
+                INJEXIS
               </span>
               <span className="text-xl sm:text-2xl font-black tracking-tight uppercase text-[var(--sl-ink)] block leading-none mt-0.5">
                 INVOICEGUARD
