@@ -34,19 +34,25 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     stages,
     drafts,
     connectedEmail,
+    gmailInvoices,
+    selectedGmailInvoiceId,
+    selectGmailInvoice,
+    useScenarioSimulator,
   } = useHermesStore();
 
   const activeScenario = SCENARIOS.find((s) => s.id === activeScenarioId);
+  const selectedLiveInvoice = gmailInvoices.find((invoice) => invoice.id === selectedGmailInvoiceId);
   const isQuarantined = stages.some(
     (s) => s.id === '04_SECURITY_LANE' && s.subDetails?.policyRouter?.decision === 'QUARANTINE_ATTACHMENT'
   );
+  const hasLiveReview = gmailInvoices.some((invoice) => invoice.guard_status === 'Needs human review');
   const hasPendingDecision = activeDecisionCard?.status === 'awaiting_approval';
 
   const tabs: { id: NavTab; label: string; badge?: string | number; alert?: boolean }[] = [
-    { id: 'pipeline', label: '01 Pipeline', badge: hasPendingDecision ? 'HOLD' : undefined, alert: hasPendingDecision },
-    { id: 'quarantine', label: '02 Quarantine', badge: isQuarantined ? '!' : undefined, alert: isQuarantined },
-    { id: 'vendors', label: '03 Vendors', badge: 3 },
-    { id: 'audit', label: '04 Drafts & Audit', badge: drafts.length || undefined },
+    { id: 'pipeline', label: 'Pipeline', badge: hasPendingDecision ? 'HOLD' : undefined, alert: hasPendingDecision },
+    { id: 'quarantine', label: 'Quarantine', badge: isQuarantined || hasLiveReview ? '!' : undefined, alert: isQuarantined || hasLiveReview },
+    { id: 'vendors', label: 'Vendors', badge: 3 },
+    { id: 'audit', label: 'Drafts & Audit', badge: drafts.length || undefined },
   ];
 
   return (
@@ -55,13 +61,15 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-[var(--sl-line)]">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-            <span className="w-2.5 h-2.5 bg-[var(--sl-accent)] shrink-0" />
+            <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
+              <img src="/injexis-logo.png" alt="INJEXIS logo" className="w-full h-full object-cover" onError={(event) => { event.currentTarget.src = './injexis-logo.png'; }} />
+            </div>
             <div>
-              <span className="sl-label block text-xs tracking-widest text-[var(--sl-muted)] leading-tight">
-                INJEXIS
+              <span className="sl-label block text-[10px] tracking-widest text-[var(--sl-accent)] font-bold leading-tight">
+                AI SECURITY RUNTIME
               </span>
               <span className="text-xl sm:text-2xl font-black tracking-tight uppercase text-[var(--sl-ink)] block leading-none mt-0.5">
-                INVOICEGUARD
+                INJEXIS
               </span>
             </div>
           </div>
@@ -73,7 +81,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 <button
                   key={t.id}
                   onClick={() => onSelectTab(t.id)}
-                  className={`px-3.5 py-1.5 text-xs uppercase tracking-wider font-semibold transition-colors flex items-center gap-1.5 border ${
+                  className={`px-4 py-2 text-sm uppercase tracking-wider font-bold transition-colors flex items-center gap-2 border ${
                     active
                       ? 'bg-[var(--sl-cell)] text-[var(--sl-ink)] border-[var(--sl-line)]'
                       : 'border-transparent text-[var(--sl-muted)] hover:text-[var(--sl-ink)]'
@@ -82,7 +90,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   <span>{t.label}</span>
                   {t.badge !== undefined && (
                     <span
-                      className={`px-1.5 py-0.5 text-[9px] font-bold ${
+                      className={`px-1.5 py-0.5 text-[10px] font-bold ${
                         t.alert
                           ? 'bg-[var(--sl-accent)] text-[var(--sl-on-accent)]'
                           : 'bg-[var(--sl-faint)] text-[var(--sl-soft)]'
@@ -127,12 +135,13 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
 
           <button
             onClick={runFullPipeline}
-            disabled={isRunning || isPausedForApproval}
+            disabled={isRunning || isPausedForApproval || (!selectedLiveInvoice && !useScenarioSimulator)}
             className="sl-btn"
+            title={selectedLiveInvoice ? `Process only the selected Gmail invoice: ${selectedLiveInvoice.subject}` : useScenarioSimulator ? 'Run the explicitly selected scenario simulation' : 'Fetch and select a Gmail invoice, or explicitly enable the scenario simulator.'}
           >
             <Play className={`w-3 h-3 ${isRunning ? 'animate-spin' : 'fill-current'}`} />
             <span>
-              {isRunning ? 'Running...' : isPausedForApproval ? 'Paused' : 'Execute'}
+              {isRunning ? 'Running...' : isPausedForApproval ? 'Paused' : selectedLiveInvoice ? 'Process Invoice' : useScenarioSimulator ? 'Execute Scenario' : 'Fetch Invoice First'}
             </span>
             {!isRunning && !isPausedForApproval && <span>→</span>}
           </button>
@@ -142,7 +151,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
       {/* Row 2: Scenario Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 bg-[var(--sl-cell)] text-xs">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <span className="sl-label shrink-0">Scenario:</span>
+          <span className="sl-label shrink-0">Scenario simulator:</span>
           <select
             value={activeScenarioId}
             onChange={(e) => setScenario(e.target.value as ScenarioId)}
@@ -155,22 +164,27 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               </option>
             ))}
           </select>
-          <span className="hidden lg:inline text-xs text-[var(--sl-soft)] truncate ml-2">
-            {activeScenario?.headline}
-          </span>
+          {useScenarioSimulator && <span className="hidden lg:inline text-xs text-[var(--sl-soft)] truncate ml-2">{activeScenario?.headline}</span>}
         </div>
 
         <div className="flex items-center gap-2">
+          {!useScenarioSimulator && (
+            <button type="button" onClick={() => selectGmailInvoice(null)} disabled={isRunning} className="sl-ghost !py-1 !px-2 disabled:opacity-50">
+              Use Scenario Simulator
+            </button>
+          )}
           <button
             onClick={toggleDetectorBypass}
-            className={`px-2.5 py-1 text-[10.5px] uppercase tracking-wider font-semibold border flex items-center gap-1.5 transition-colors ${
+            disabled={Boolean(selectedLiveInvoice)}
+            title={selectedLiveInvoice ? 'Detector bypass applies only to scenario simulations; live invoices always use backend scan results.' : 'Scenario simulator detector bypass'}
+            className={`px-2.5 py-1 text-[10.5px] uppercase tracking-wider font-semibold border flex items-center gap-1.5 transition-colors disabled:opacity-40 ${
               detectorBypass
                 ? 'bg-[var(--sl-accent)] text-[var(--sl-on-accent)] border-[var(--sl-accent)]'
                 : 'bg-[var(--sl-paper)] text-[var(--sl-soft)] border-[var(--sl-line)] hover:text-[var(--sl-ink)]'
             }`}
           >
             <Sliders className="w-3 h-3" />
-            <span>Bypass: {detectorBypass ? 'ON' : 'OFF'}</span>
+            <span>{selectedLiveInvoice ? 'Scenario Bypass: N/A' : `Bypass: ${detectorBypass ? 'ON' : 'OFF'}`}</span>
           </button>
 
           <button
@@ -190,7 +204,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           <button
             key={t.id}
             onClick={() => onSelectTab(t.id)}
-            className={`flex-1 py-2 px-2 text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap border-r last:border-r-0 border-[var(--sl-line)] ${
+            className={`flex-1 py-2.5 px-3 text-xs uppercase tracking-wider font-bold whitespace-nowrap border-r last:border-r-0 border-[var(--sl-line)] ${
               activeTab === t.id ? 'bg-[var(--sl-cell)] text-[var(--sl-ink)]' : 'text-[var(--sl-muted)]'
             }`}
           >

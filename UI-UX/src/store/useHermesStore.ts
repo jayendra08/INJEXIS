@@ -17,6 +17,7 @@ import {
   fetchGmailInvoices as fetchGmailInvoicesApi,
   getGmailConnectionStatus,
   getRecentGmailInvoices,
+  processGmailInvoice as processGmailInvoiceApi,
 } from '../services/gmail';
 
 interface SecurityMetrics {
@@ -60,6 +61,9 @@ interface HermesState {
   // Live Gmail connection and invoice scan results
   connectedEmail: ConnectedEmailAccount;
   gmailInvoices: GmailInvoiceResult[];
+  selectedGmailInvoiceId: string | null;
+  useScenarioSimulator: boolean;
+  selectGmailInvoice: (id: string | null) => void;
   isFetchingInvoices: boolean;
   gmailFetchError: string | null;
   refreshGmailConnection: () => Promise<void>;
@@ -92,6 +96,8 @@ export const useHermesStore = create<HermesState>((set, get) => ({
     lastSyncedAt: 'Not checked',
   },
   gmailInvoices: [],
+  selectedGmailInvoiceId: null,
+  useScenarioSimulator: false,
   isFetchingInvoices: false,
   gmailFetchError: null,
 
@@ -108,6 +114,8 @@ export const useHermesStore = create<HermesState>((set, get) => ({
           lastSyncedAt: new Date().toLocaleTimeString(),
                     },
         gmailInvoices: connected ? state.gmailInvoices : [],
+        selectedGmailInvoiceId: connected ? state.selectedGmailInvoiceId : null,
+        useScenarioSimulator: connected ? state.useScenarioSimulator : false,
       }));
     } catch {
       set((state) => ({
@@ -119,6 +127,8 @@ export const useHermesStore = create<HermesState>((set, get) => ({
           lastSyncedAt: 'Could not check',
                     },
         gmailInvoices: [],
+        selectedGmailInvoiceId: null,
+        useScenarioSimulator: false,
       }));
     }
   },
@@ -135,6 +145,8 @@ export const useHermesStore = create<HermesState>((set, get) => ({
           lastSyncedAt: new Date().toLocaleTimeString(),
                     },
         gmailInvoices: [],
+        selectedGmailInvoiceId: null,
+        useScenarioSimulator: false,
       }));
       toast.info('Google account disconnected from this local demo.');
     } catch (error) {
@@ -145,7 +157,15 @@ export const useHermesStore = create<HermesState>((set, get) => ({
   loadGmailInvoices: async () => {
     try {
       const invoices = await getRecentGmailInvoices();
-      set({ gmailInvoices: invoices, gmailFetchError: null });
+      set((state) => ({
+        gmailInvoices: invoices,
+        selectedGmailInvoiceId: state.useScenarioSimulator
+          ? null
+          : invoices.some((invoice) => invoice.id === state.selectedGmailInvoiceId)
+          ? state.selectedGmailInvoiceId
+          : invoices[0]?.id || null,
+        gmailFetchError: null,
+      }));
     } catch (error) {
       set({ gmailFetchError: error instanceof Error ? error.message : 'Could not load recent invoice scans.' });
     }
@@ -155,8 +175,18 @@ export const useHermesStore = create<HermesState>((set, get) => ({
     set({ isFetchingInvoices: true, gmailFetchError: null });
     try {
       const response = await fetchGmailInvoicesApi(query);
-      set({ gmailInvoices: response.invoices || [], gmailFetchError: null });
-      toast.success(`Scanned ${response.checked || 0} email(s); found ${(response.invoices || []).length} invoice candidate(s).`);
+      const invoices = response.invoices || [];
+      set({
+        gmailInvoices: invoices,
+        selectedGmailInvoiceId: invoices[0]?.id || null,
+        useScenarioSimulator: false,
+        isPausedForApproval: false,
+        activeDecisionCard: null,
+        stages: INITIAL_STAGES.map((stage) => ({ ...stage, status: 'pending' })),
+        currentRunningIndex: -1,
+        gmailFetchError: null,
+      });
+      toast.success(`Scanned ${response.checked || 0} email(s); found ${invoices.length} invoice candidate(s).`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Invoice fetch failed.';
       set({ gmailFetchError: message });
@@ -164,6 +194,18 @@ export const useHermesStore = create<HermesState>((set, get) => ({
     } finally {
       set({ isFetchingInvoices: false });
     }
+  },
+
+  selectGmailInvoice: (id) => {
+    if (get().isRunning) return;
+    set({
+      selectedGmailInvoiceId: id,
+      useScenarioSimulator: id === null,
+      isPausedForApproval: false,
+      activeDecisionCard: null,
+      stages: INITIAL_STAGES.map((stage) => ({ ...stage, status: 'pending' })),
+      currentRunningIndex: -1,
+    });
   },
 
   metrics: {
@@ -199,6 +241,8 @@ export const useHermesStore = create<HermesState>((set, get) => ({
     const sc = SCENARIOS.find((s) => s.id === id);
     set({
       activeScenarioId: id,
+      selectedGmailInvoiceId: null,
+      useScenarioSimulator: true,
       detectorBypass: !!sc?.detectorBypassActive,
       stages: INITIAL_STAGES.map((s) => ({ ...s, status: 'pending' })),
       currentRunningIndex: -1,
@@ -392,6 +436,241 @@ export const useHermesStore = create<HermesState>((set, get) => ({
   },
 
   runFullPipeline: async () => {
+    const initialState = get();
+    const selectedLiveInvoice = initialState.gmailInvoices.find(
+      (invoice) => invoice.id === initialState.selectedGmailInvoiceId
+    );
+
+    if (selectedLiveInvoice) {
+      let liveInvoice = selectedLiveInvoice;
+      const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const liveStages: StageInfo[] = INITIAL_STAGES.map((stage) => ({ ...stage, status: 'pending' }));
+      let scanScores = [
+        liveInvoice.email_prompt_guard?.max_malicious_score || 0,
+        ...liveInvoice.attachments.map((attachment) => attachment.prompt_guard?.max_malicious_score || 0),
+      ];
+      let maxScore = Math.max(0, ...scanScores);
+      let layoutFindings = liveInvoice.attachments.flatMap((attachment) => attachment.layout_findings || []);
+      let securityClear = false;
+      const fieldSource = (value: string) => {
+        if (!value || value === 'Not detected') return 'UNKNOWN' as const;
+        return liveInvoice.email_text.includes(value) ? 'EMAIL' as const : 'ATTACHMENT_DOC' as const;
+      };
+      const processingPromise = processGmailInvoiceApi(liveInvoice.id)
+        .then((invoice) => ({ invoice, error: '' }))
+        .catch((error: unknown) => ({
+          invoice: null as GmailInvoiceResult | null,
+          error: error instanceof Error ? error.message : 'Selected invoice processing failed.',
+        }));
+
+      set({ isRunning: true, isPausedForApproval: false, activeDecisionCard: null, stages: liveStages });
+      toast.info('Execute started: re-running the selected Gmail invoice through the backend security pipeline.');
+
+      for (let i = 0; i < liveStages.length; i++) {
+        set({ currentRunningIndex: i });
+        liveStages[i] = { ...liveStages[i], status: 'running' };
+        if (liveStages[i].id === '04_SECURITY_LANE') {
+          liveStages[i] = {
+            ...liveStages[i],
+            description: 'Waiting for the fresh backend parser, layout, Prompt Guard, and policy results.',
+          };
+        }
+        set({ stages: [...liveStages] });
+        await delay(380);
+
+        const stage = liveStages[i];
+        if (stage.id === '01_TASK') {
+          liveStages[i] = {
+            ...stage,
+            status: 'completed',
+            subDetails: {
+              taskScope: {
+                prompt: `Review fetched invoice email: ${liveInvoice.subject}`,
+                allowedTools: ['read_scanned_invoice', 'summarize_security_findings'],
+                forbiddenTools: ['shell_exec', 'send_external_email', 'execute_real_payment'],
+              },
+            },
+          };
+        } else if (stage.id === '02_READ') {
+          liveStages[i] = {
+            ...stage,
+            status: 'completed',
+            subDetails: {
+              readCheck: {
+                sender: liveInvoice.sender_email || liveInvoice.sender,
+                subject: liveInvoice.subject,
+                attachmentCount: liveInvoice.attachments.length,
+              },
+            },
+          };
+        } else if (stage.id === '03_ISOLATE') {
+          const parsedAttachments = liveInvoice.attachments.filter((attachment) => attachment.status === 'text extracted in isolated Docker').length;
+          const allAttachmentsParsed = parsedAttachments === liveInvoice.attachments.length;
+          liveStages[i] = {
+            ...stage,
+            status: allAttachmentsParsed ? 'completed' : 'held',
+            subDetails: {
+              isolationCheck: {
+                sandboxMode: 'Docker read-only parser; network disabled',
+                mimeType: liveInvoice.attachments.map((attachment) => attachment.mime_type || 'unknown MIME').join(', ') || 'No attachments',
+                malwareScan: `${parsedAttachments}/${liveInvoice.attachments.length} attachment(s) parsed; unsupported files are not opened`,
+                checkLabel: 'Parser',
+                executionBlocked: true,
+              },
+            },
+          };
+        } else if (stage.id === '04_SECURITY_LANE') {
+          const processed = await processingPromise;
+          if (!processed.invoice) {
+            liveStages[i] = {
+              ...stage,
+              status: 'blocked',
+              subDetails: {
+                layoutCheck: {
+                  invisibleTextDetected: false,
+                  tinyFontDetected: false,
+                  offPageDetected: false,
+                  details: 'The backend did not return a fresh security result.',
+                },
+                promptGuard: { score: maxScore, flagged: true, suspiciousChunk: processed.error },
+                policyRouter: {
+                  decision: 'QUARANTINE_ATTACHMENT',
+                  reason: `Fail-closed: ${processed.error}`,
+                },
+              },
+            };
+            set({ stages: [...liveStages], isRunning: false, currentRunningIndex: -1 });
+            toast.error(`Invoice processing stopped: ${processed.error}`);
+            return;
+          }
+
+          liveInvoice = processed.invoice;
+          set((state) => ({
+            gmailInvoices: state.gmailInvoices.map((invoice) => invoice.id === liveInvoice.id ? liveInvoice : invoice),
+          }));
+          scanScores = [
+            liveInvoice.email_prompt_guard?.max_malicious_score || 0,
+            ...liveInvoice.attachments.map((attachment) => attachment.prompt_guard?.max_malicious_score || 0),
+          ];
+          maxScore = Math.max(0, ...scanScores);
+          layoutFindings = liveInvoice.attachments.flatMap((attachment) => attachment.layout_findings || []);
+          securityClear = liveInvoice.guard_status === 'Ready for agent processing'
+            && liveInvoice.policy_route?.decision === 'bounded_agent';
+
+          const layoutText = layoutFindings.join('; ');
+          const foldedLayout = layoutText.toLowerCase();
+          const findingDetails = [
+            ...liveInvoice.suspicious_matches,
+            ...liveInvoice.email_prompt_guard.finding_chunks.map((finding) => `Email chunk ${finding.chunk}: ${(finding.malicious_score * 100).toFixed(1)}%`),
+            ...liveInvoice.attachments.flatMap((attachment) => (attachment.prompt_guard?.finding_chunks || []).map(
+              (finding) => `${attachment.filename}, chunk ${finding.chunk}: ${(finding.malicious_score * 100).toFixed(1)}%`
+            )),
+            ...layoutFindings,
+          ];
+          liveStages[i] = {
+            ...stage,
+            status: securityClear ? 'completed' : 'flagged',
+            subDetails: {
+              layoutCheck: {
+                invisibleTextDetected: /invisible|white text|hidden text/.test(foldedLayout),
+                tinyFontDetected: /tiny|font.{0,12}(small|size)/.test(foldedLayout),
+                offPageDetected: /off.?page|outside page/.test(foldedLayout),
+                details: layoutText || 'No layout/metadata findings reported by the parser.',
+              },
+              promptGuard: {
+                score: maxScore,
+                flagged: !securityClear,
+                suspiciousChunk: findingDetails[0] || undefined,
+              },
+              policyRouter: {
+                decision: securityClear ? 'ALLOW_EXTRACTION' : 'QUARANTINE_ATTACHMENT',
+                reason: securityClear
+                  ? 'The backend security checks and policy router cleared this invoice for bounded processing.'
+                  : liveInvoice.review_reasons.join('; ') || 'The backend policy route did not authorize agent processing.',
+              },
+            },
+          };
+        } else if (stage.id === '05_PROVENANCE') {
+          const fields = liveInvoice.fields;
+          liveStages[i] = {
+            ...stage,
+            status: 'completed',
+            subDetails: {
+              provenance: {
+                sender: { value: liveInvoice.sender_email || liveInvoice.sender, source: 'EMAIL' },
+                invoiceNumber: { value: fields.invoice_number || 'Not detected', source: fieldSource(fields.invoice_number || '') },
+                invoiceDate: { value: fields.invoice_date || 'Not detected', source: fieldSource(fields.invoice_date || '') },
+                total: { value: fields.total || 'Not detected', source: fieldSource(fields.total || '') },
+              },
+            },
+          };
+        } else if (stage.id === '06_VENDOR_COMPARE') {
+          liveStages[i] = {
+            ...stage,
+            name: 'Vendor Authorization Review',
+            description: 'Vendor register is not connected; supplier identity and bank details require human verification.',
+            status: 'held',
+            subDetails: {
+              vendorCheck: {
+                vendorMatched: false,
+                accountMatched: false,
+                registeredAccount: 'Not connected',
+                extractedAccount: 'Not verified',
+                note: 'A production vendor and bank-account register is not connected. Verify the supplier through an approved source.',
+              },
+            },
+          };
+        } else if (stage.id === '07_ACTION_GATE') {
+          liveStages[i] = {
+            ...stage,
+            name: 'Action Gate (Read-Only)',
+            description: 'No payment or external communication tools are enabled for the live Gmail path.',
+            status: 'held',
+            subDetails: {
+              actionGate: {
+                decision: 'HOLD_FOR_APPROVAL',
+                tool: 'create_internal_payment_draft (disabled)',
+                branch: 'REVIEW_REQUIRED',
+                reason: 'The live Gmail path is read-only and vendor/bank authorization is not connected. No payment draft will be created.',
+              },
+            },
+          };
+        } else if (stage.id === '08_CONTINUATION') {
+          liveStages[i] = {
+            ...stage,
+            name: 'Summary & Read-Only Finish',
+            description: 'Display the security-cleared invoice summary; no payment action is performed.',
+            status: 'completed',
+            subDetails: {
+              continuation: {
+                summary: liveInvoice.agent_summary || 'No LangChain summary was returned for this invoice.',
+                agentStatus: liveInvoice.agent_status || 'No agent run reported by backend',
+                actionTaken: 'Security review and invoice summary displayed. No vendor authorization or payment action was performed.',
+              },
+            },
+          };
+        }
+
+        set({ stages: [...liveStages] });
+        await delay(220);
+
+        if (stage.id === '04_SECURITY_LANE' && !securityClear) {
+          set({ isRunning: false, currentRunningIndex: -1 });
+          toast.error('Invoice stopped at the Security Lane. Review the findings in Quarantine.');
+          return;
+        }
+      }
+
+      set({ isRunning: false, currentRunningIndex: -1 });
+      toast.warning('Invoice analysis completed. Vendor verification and payment action remain held for human review.');
+      return;
+    }
+
+    if (!initialState.useScenarioSimulator) {
+      toast.info('Fetch and select a Gmail invoice first, or explicitly choose the scenario simulator.');
+      return;
+    }
+
     const { activeScenarioId, detectorBypass, metrics, drafts, auditLogs } = get();
     set({ isRunning: true, isPausedForApproval: false, activeDecisionCard: null });
 

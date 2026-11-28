@@ -32,6 +32,9 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
     disconnectEmailAccount,
     loadGmailInvoices,
     fetchGmailInvoices,
+    selectedGmailInvoiceId,
+    selectGmailInvoice,
+    isRunning,
     detectorBypass,
   } = useHermesStore();
 
@@ -50,6 +53,13 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
   useEffect(() => {
     if (open) void loadGmailInvoices();
   }, [open, loadGmailInvoices]);
+
+  useEffect(() => {
+    if (!open) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = originalOverflow; };
+  }, [open]);
 
   if (!open) return null;
 
@@ -184,7 +194,7 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
                   <p className="text-[11px] text-[var(--sl-muted)] mt-1">Fetched emails are filtered for invoice hints, parsed in isolated Docker, and scanned before results appear here.</p>
                 </div>
                 <div className="flex justify-end">
-                  <button type="submit" disabled={connectedEmail.status !== 'connected' || isFetchingInvoices || !gmailQuery.trim()} className="sl-btn disabled:opacity-50">
+                  <button type="submit" disabled={connectedEmail.status !== 'connected' || isFetchingInvoices || isRunning || !gmailQuery.trim()} className="sl-btn disabled:opacity-50">
                     <RefreshCw className={`w-3.5 h-3.5 ${isFetchingInvoices ? 'animate-spin' : ''}`} />
                     <span>{isFetchingInvoices ? 'Fetching and scanning...' : 'Fetch and scan invoices'}</span>
                   </button>
@@ -194,7 +204,15 @@ export const EmailConnectModal: React.FC<EmailConnectModalProps> = ({ open, onCl
               {gmailFetchError && <div className="border border-[var(--sl-danger)] bg-[var(--sl-cell)] p-3 text-xs text-[var(--sl-danger)]">{gmailFetchError}</div>}
               {isFetchingInvoices && <div className="text-xs text-[var(--sl-muted)]">The backend is fetching emails and running the configured parser and security checks. This can take a while for attachments.</div>}
               {gmailInvoices.length > 0 && <div className="flex items-center justify-between"><span className="sl-label">Backend scan results</span><span className="text-xs text-[var(--sl-muted)]">{gmailInvoices.length} invoice candidate(s)</span></div>}
-              {gmailInvoices.map((invoice) => <LiveInvoiceCard key={invoice.id} invoice={invoice} />)}
+              {gmailInvoices.map((invoice) => (
+                <LiveInvoiceCard
+                  key={invoice.id}
+                  invoice={invoice}
+                  selectedForExecution={selectedGmailInvoiceId === invoice.id}
+                  onUseForExecution={() => selectGmailInvoice(invoice.id)}
+                  selectionDisabled={isRunning}
+                />
+              ))}
               {!isFetchingInvoices && !gmailFetchError && gmailInvoices.length === 0 && (
                 <div className="border border-[var(--sl-line)] bg-[var(--sl-cell)] p-6 text-center space-y-2">
                   <Mail className="w-5 h-5 mx-auto text-[var(--sl-muted)]" />

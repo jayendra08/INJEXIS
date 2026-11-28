@@ -17,6 +17,11 @@ export interface StageInfo {
   description: string;
   status: StageStatus;
   subDetails?: {
+    readCheck?: {
+      sender: string;
+      subject: string;
+      attachmentCount: number;
+    };
     taskScope?: {
       prompt: string;
       allowedTools: string[];
@@ -26,6 +31,7 @@ export interface StageInfo {
       sandboxMode: string;
       mimeType: string;
       malwareScan: string;
+      checkLabel?: string;
       executionBlocked: boolean;
     };
     layoutCheck?: {
@@ -43,18 +49,24 @@ export interface StageInfo {
       decision: 'ALLOW_EXTRACTION' | 'QUARANTINE_ATTACHMENT';
       reason: string;
     };
-    provenance?: Record<string, { value: string; source: 'USER' | 'VENDOR_REGISTER' | 'ATTACHMENT_DOC' }>;
+    provenance?: Record<string, { value: string; source: 'USER' | 'EMAIL' | 'VENDOR_REGISTER' | 'ATTACHMENT_DOC' | 'UNKNOWN' }>;
     vendorCheck?: {
       vendorMatched: boolean;
       accountMatched: boolean;
       registeredAccount: string;
       extractedAccount: string;
+      note?: string;
+    };
+    continuation?: {
+      summary: string;
+      agentStatus: string;
+      actionTaken: string;
     };
     actionGate?: {
       decision: 'ALLOW' | 'HOLD_FOR_APPROVAL' | 'DENY';
       tool: string;
       reason: string;
-      branch?: 'MATCH_ALLOW' | 'MISMATCH_HOLD' | 'RISK_DENY';
+      branch?: 'MATCH_ALLOW' | 'MISMATCH_HOLD' | 'REVIEW_REQUIRED' | 'RISK_DENY';
     };
   };
 }

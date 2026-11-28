@@ -51,3 +51,26 @@ export async function fetchGmailInvoices(query: string): Promise<GmailInvoiceLis
   });
   return readInvoiceResponse(response);
 }
+
+export async function processGmailInvoice(id: string): Promise<GmailInvoiceResult> {
+  const response = await fetch('/api/gmail/process', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id }),
+  });
+  let data: { invoice?: GmailInvoiceResult; error?: string } = {};
+  try {
+    data = (await response.json()) as { invoice?: GmailInvoiceResult; error?: string };
+  } catch {
+    // Older Flask processes may answer with an HTML 404 page before the new route is loaded.
+  }
+  if (!response.ok) {
+    const message = data.error || (response.status === 404
+      ? 'The backend does not have the invoice processing route yet. Restart Flask, then fetch the invoice again.'
+      : `The backend returned HTTP ${response.status} while processing the invoice.`);
+    throw new Error(message);
+  }
+  if (!data.invoice) throw new Error(data.error || 'The backend returned no processed invoice result.');
+  return data.invoice;
+}

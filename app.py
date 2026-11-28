@@ -818,6 +818,40 @@ def api_fetch_invoices():
         return {"error": f"Invoice fetch failed ({type(exc).__name__})."}, 500
 
 
+@app.post("/api/gmail/process")
+def api_process_gmail_invoice():
+    """Re-fetch and re-run the complete scan for one invoice selected in the UI."""
+    global RECENT_INVOICES, RECENT_NOTICE, RECENT_ERROR
+    service = gmail_service()
+    if service is None:
+        return {"error": "Connect the Google account first."}, 401
+
+    payload = request.get_json(silent=True) or {}
+    message_id = payload.get("id")
+    if not isinstance(message_id, str) or not message_id or len(message_id) > 200:
+        return {"error": "Select a fetched Gmail invoice first."}, 400
+
+    existing_index = next((index for index, invoice in enumerate(RECENT_INVOICES) if invoice.get("id") == message_id), None)
+    if existing_index is None:
+        return {"error": "That message is not in the current fetched invoice results. Fetch invoices again."}, 404
+
+    try:
+        max_bytes = min(max(int(os.getenv("MAX_ATTACHMENT_BYTES", str(10 * 1024 * 1024))), 1024), 25 * 1024 * 1024)
+        result = scan_message(service, {"id": message_id}, max_bytes)
+        if result is None:
+            return {"error": "The selected message no longer matches the invoice filter."}, 409
+        RECENT_INVOICES[existing_index] = result
+        RECENT_NOTICE = f"Reprocessed selected invoice: {result.get('subject', '(no subject)')}"
+        RECENT_ERROR = None
+        return {"invoice": result, "notice": RECENT_NOTICE}
+    except HttpError as exc:
+        RECENT_ERROR = f"Gmail API error during selected invoice processing: {exc}"
+        return {"error": "Gmail could not reload the selected invoice."}, 502
+    except Exception as exc:
+        RECENT_ERROR = f"Selected invoice processing failed ({type(exc).__name__}): {exc}"
+        return {"error": f"Selected invoice processing failed ({type(exc).__name__})."}, 500
+
+
 @app.post("/fetch")
 def fetch_invoices():
     global RECENT_INVOICES, RECENT_NOTICE, RECENT_ERROR

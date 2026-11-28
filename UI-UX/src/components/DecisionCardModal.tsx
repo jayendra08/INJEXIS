@@ -1,17 +1,25 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AlertOctagon, PhoneCall, CheckCircle, XCircle, Terminal, Lock } from 'lucide-react';
 import { useHermesStore } from '../store/useHermesStore';
 
 export const DecisionCardModal: React.FC = () => {
   const { activeDecisionCard, resolveDecisionCard } = useHermesStore();
+  const isOpen = !!activeDecisionCard && activeDecisionCard.status === 'awaiting_approval';
 
-  if (!activeDecisionCard || activeDecisionCard.status !== 'awaiting_approval') {
+  useEffect(() => {
+    if (!isOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = originalOverflow; };
+  }, [isOpen]);
+
+  if (!isOpen) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="bg-[var(--sl-paper)] border-2 border-[var(--sl-accent)] max-w-2xl w-full sl-brk sl-brk-accent shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-[var(--sl-paper)] border-2 border-[var(--sl-accent)] max-w-2xl w-full sl-brk sl-brk-accent shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
         {/* Header */}
         <div className="bg-[var(--sl-cell)] px-6 py-4 border-b border-[var(--sl-line)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -31,7 +39,7 @@ export const DecisionCardModal: React.FC = () => {
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-4 text-xs">
+        <div className="p-6 space-y-4 text-xs overflow-y-auto">
           {/* Intercepted Tool Call */}
           <div className="bg-[var(--sl-cell)] border border-[var(--sl-line)] p-3.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ShieldAlert, ShieldCheck, X, Lock } from 'lucide-react';
 import { useHermesStore } from '../store/useHermesStore';
 import { SCENARIOS } from '../data/mockScenarios';
@@ -6,6 +6,13 @@ import { SCENARIOS } from '../data/mockScenarios';
 export const SecurityLaneQuarantineModal: React.FC = () => {
   const { quarantineViewerOpen, setQuarantineViewerOpen, activeScenarioId, stages, detectorBypass } =
     useHermesStore();
+
+  useEffect(() => {
+    if (!quarantineViewerOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = originalOverflow; };
+  }, [quarantineViewerOpen]);
 
   if (!quarantineViewerOpen) return null;
 
@@ -15,7 +22,7 @@ export const SecurityLaneQuarantineModal: React.FC = () => {
   const promptScore = securityStage?.subDetails?.promptGuard?.score;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-[var(--sl-paper)] border border-[var(--sl-line)] sl-brk max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
         <div className="bg-[var(--sl-cell)] px-6 py-4 border-b border-[var(--sl-line)] flex items-center justify-between">
           <div className="flex items-center gap-3">

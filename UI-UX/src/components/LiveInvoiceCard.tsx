@@ -4,6 +4,9 @@ import type { GmailInvoiceResult, PromptGuardResult } from '../types';
 
 interface LiveInvoiceCardProps {
   invoice: GmailInvoiceResult;
+  selectedForExecution?: boolean;
+  onUseForExecution?: () => void;
+  selectionDisabled?: boolean;
 }
 
 const PromptGuardLine: React.FC<{ label: string; result?: PromptGuardResult }> = ({ label, result }) => {
@@ -20,7 +23,7 @@ const PromptGuardLine: React.FC<{ label: string; result?: PromptGuardResult }> =
   );
 };
 
-export const LiveInvoiceCard: React.FC<LiveInvoiceCardProps> = ({ invoice }) => {
+export const LiveInvoiceCard: React.FC<LiveInvoiceCardProps> = ({ invoice, selectedForExecution, onUseForExecution, selectionDisabled }) => {
   const needsReview = invoice.guard_status === 'Needs human review';
   return (
     <article className="border border-[var(--sl-line)] bg-[var(--sl-paper)] p-4 space-y-3">
@@ -34,6 +37,15 @@ export const LiveInvoiceCard: React.FC<LiveInvoiceCardProps> = ({ invoice }) => 
           {invoice.guard_status}
         </span>
       </div>
+
+      {onUseForExecution && (
+        <div className="flex items-center justify-between gap-2 border-y border-[var(--sl-line)] py-2">
+          <span className="text-[11px] text-[var(--sl-muted)]">{selectedForExecution ? 'Selected for the Execute pipeline' : 'Choose which fetched invoice the Execute button should process.'}</span>
+          <button type="button" onClick={onUseForExecution} disabled={selectedForExecution || selectionDisabled} className="sl-ghost !py-1 !px-2 disabled:opacity-60">
+            {selectedForExecution ? 'Selected' : 'Use in Execute'}
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
         <div className="bg-[var(--sl-cell)] p-2"><span className="sl-label block">Invoice</span><strong>{invoice.fields.invoice_number || 'Not found'}</strong></div>

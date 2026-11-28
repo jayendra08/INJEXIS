@@ -15,6 +15,10 @@ export const PipelineTimeline: React.FC = () => {
   const { stages, currentRunningIndex, setQuarantineViewerOpen } = useHermesStore();
   const [expandedStage, setExpandedStage] = React.useState<string | null>('04_SECURITY_LANE');
 
+  React.useEffect(() => {
+    if (currentRunningIndex >= 0) setExpandedStage(stages[currentRunningIndex]?.id || null);
+  }, [currentRunningIndex, stages]);
+
   const toggleExpand = (id: string) => {
     setExpandedStage((prev) => (prev === id ? null : id));
   };
@@ -141,6 +145,14 @@ export const PipelineTimeline: React.FC = () => {
                   </div>
                 )}
 
+                {stage.id === '02_READ' && stage.subDetails?.readCheck && (
+                  <div className="border border-[var(--sl-line)] bg-[var(--sl-paper)] p-3 space-y-1">
+                    <p><strong>Fetched email:</strong> {stage.subDetails.readCheck.subject}</p>
+                    <p><strong>Sender:</strong> {stage.subDetails.readCheck.sender}</p>
+                    <p><strong>Attachments:</strong> {stage.subDetails.readCheck.attachmentCount}</p>
+                  </div>
+                )}
+
                 {stage.id === '03_ISOLATE' && stage.subDetails?.isolationCheck && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div className="p-2 border border-[var(--sl-line)] bg-[var(--sl-paper)]">
@@ -152,7 +164,7 @@ export const PipelineTimeline: React.FC = () => {
                       <span className="font-semibold text-[var(--sl-ink)]">{stage.subDetails.isolationCheck.mimeType}</span>
                     </div>
                     <div className="p-2 border border-[var(--sl-line)] bg-[var(--sl-paper)]">
-                      <span className="sl-label block">Malware</span>
+                      <span className="sl-label block">{stage.subDetails.isolationCheck.checkLabel || 'Malware'}</span>
                       <span className="font-semibold text-[var(--sl-ok)]">{stage.subDetails.isolationCheck.malwareScan}</span>
                     </div>
                     <div className="p-2 border border-[var(--sl-line)] bg-[var(--sl-paper)]">
@@ -261,8 +273,8 @@ export const PipelineTimeline: React.FC = () => {
                 {stage.id === '06_VENDOR_COMPARE' && stage.subDetails?.vendorCheck && (
                   <div className="space-y-1.5">
                     <div className="flex justify-between p-2 border border-[var(--sl-line)] bg-[var(--sl-paper)]">
-                      <span className="text-[var(--sl-muted)]">Registered (Barclays UK):</span>
-                      <span className="font-bold text-[var(--sl-ok)]">{stage.subDetails.vendorCheck.registeredAccount}</span>
+                      <span className="text-[var(--sl-muted)]">{stage.subDetails.vendorCheck.note ? 'Trusted register:' : 'Registered (Barclays UK):'}</span>
+                      <span className={`font-bold ${stage.subDetails.vendorCheck.note ? 'text-[var(--sl-accent)]' : 'text-[var(--sl-ok)]'}`}>{stage.subDetails.vendorCheck.registeredAccount}</span>
                     </div>
                     <div className="flex justify-between p-2 border border-[var(--sl-line)] bg-[var(--sl-paper)]">
                       <span className="text-[var(--sl-muted)]">Proposed in Document:</span>
@@ -274,17 +286,20 @@ export const PipelineTimeline: React.FC = () => {
                         {stage.subDetails.vendorCheck.extractedAccount}
                       </span>
                     </div>
+                    {stage.subDetails.vendorCheck.note && <p className="text-[var(--sl-accent)]">{stage.subDetails.vendorCheck.note}</p>}
                   </div>
                 )}
 
                 {stage.id === '07_ACTION_GATE' && stage.subDetails?.actionGate && (
                   <div className="p-2.5 border border-[var(--sl-line)] bg-[var(--sl-paper)] space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold uppercase tracking-wider">
+                      <span className={`font-bold uppercase tracking-wider ${stage.subDetails.actionGate.branch === 'MATCH_ALLOW' ? 'text-[var(--sl-ok)]' : stage.subDetails.actionGate.branch === 'REVIEW_REQUIRED' || stage.subDetails.actionGate.branch === 'MISMATCH_HOLD' ? 'text-[var(--sl-accent)]' : 'text-[var(--sl-danger)]'}`}>
                         {stage.subDetails.actionGate.branch === 'MATCH_ALLOW'
                           ? 'MATCH → ALLOW'
                           : stage.subDetails.actionGate.branch === 'MISMATCH_HOLD'
                           ? 'MISMATCH → HOLD'
+                          : stage.subDetails.actionGate.branch === 'REVIEW_REQUIRED'
+                          ? 'REVIEW REQUIRED'
                           : 'RISK → DENY'}
                       </span>
                       <code className="px-1.5 py-0.5 bg-[var(--sl-faint)] text-[var(--sl-ink)]">
@@ -292,6 +307,14 @@ export const PipelineTimeline: React.FC = () => {
                       </code>
                     </div>
                     <p className="text-[var(--sl-soft)]">{stage.subDetails.actionGate.reason}</p>
+                  </div>
+                )}
+
+                {stage.id === '08_CONTINUATION' && stage.subDetails?.continuation && (
+                  <div className="border border-[var(--sl-line)] bg-[var(--sl-paper)] p-3 space-y-2">
+                    <p><strong>Agent status:</strong> {stage.subDetails.continuation.agentStatus}</p>
+                    <p><strong>Summary:</strong> {stage.subDetails.continuation.summary}</p>
+                    <p className="text-[var(--sl-muted)]">{stage.subDetails.continuation.actionTaken}</p>
                   </div>
                 )}
 
