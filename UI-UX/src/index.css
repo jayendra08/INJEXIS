@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --sl-accent: #ff6a1a;
+    --sl-on-accent: #111110;
+    --sl-paper: #e3e3e0;
+    --sl-cell: #f4f4f2;
+    --sl-ink: #111110;
+    --sl-soft: #474744;
+    --sl-muted: #7c7c77;
+    --sl-line: rgba(17, 17, 16, 0.2);
+    --sl-faint: rgba(17, 17, 16, 0.06);
+    --sl-danger: #c2410c;
+    --sl-ok: #15803d;
+    --sl-warn: #b45309;
+    --sl-font: "JetBrains Mono", "IBM Plex Mono", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  [data-theme="dark"] {
+    --sl-paper: #121211;
+    --sl-cell: #1c1c1b;
+    --sl-ink: #ecebe6;
+    --sl-soft: #bdbcb6;
+    --sl-muted: #8a8984;
+    --sl-line: rgba(236, 235, 230, 0.14);
+    --sl-faint: rgba(236, 235, 230, 0.05);
+    --sl-danger: #fb923c;
+    --sl-ok: #4ade80;
+    --sl-warn: #fbbf24;
+  }
+
+  body {
+    background-color: var(--sl-paper);
+    color: var(--sl-ink);
+    font-family: var(--sl-font);
+    font-size: 15px;
+    line-height: 1.6;
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  ::selection {
+    background: var(--sl-accent);
+    color: var(--sl-on-accent);
+  }
+}
+
+/* International design typography scale */
+.sl-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--sl-muted);
+}
+
+.sl-sq {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: var(--sl-accent);
+  flex-shrink: 0;
+}
+
+/* Technical corner L-brackets */
+.sl-brk {
+  --b: var(--sl-muted);
+  background:
+    linear-gradient(var(--b), var(--b)) top left / 9px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) top left / 1px 9px no-repeat,
+    linear-gradient(var(--b), var(--b)) top right / 9px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) top right / 1px 9px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom left / 9px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom left / 1px 9px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom right / 9px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom right / 1px 9px no-repeat;
+}
+
+.sl-brk-accent {
+  --b: var(--sl-accent);
+}
+
+/* Chamfered primary action button */
+.sl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 18px;
+  background: var(--sl-accent);
+  color: var(--sl-on-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.15s;
+}
+
+.sl-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.sl-btn:active:not(:disabled) {
+  transform: none;
+}
+
+.sl-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Ghost outline button */
+.sl-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 15px;
+  border: 1px solid var(--sl-line);
+  background: transparent;
+  color: var(--sl-ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.sl-ghost:hover:not(:disabled) {
+  border-color: var(--sl-ink);
+  background: var(--sl-ink);
+  color: var(--sl-paper);
+}
+
+.sl-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Minimal hairline scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--sl-paper);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--sl-line);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--sl-muted);
+}

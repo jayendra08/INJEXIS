@@ -74,3 +74,15 @@ Settings can be placed in `.env`:
 | `OPENAI_API_KEY` | unset | Required to call the configured OpenAI model; keep it only in local `.env` |
 
 Original attachments, extracted text, and the OAuth token stay under `data/`, which is ignored by Git. The current review list is held in memory and clears when the app restarts. The antivirus/YARA and OCR layers shown in the proposed Excalidraw lane are not implemented yet.
+
+## Standalone React UI
+
+The `UI-UX/` directory contains a separate React dashboard prototype. It currently uses mock scenarios and frontend heuristic checks; it is not connected to the Flask/Gmail backend. Run it separately from the backend:
+
+```powershell
+cd UI-UX
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`. See [`UI-UX/README.md`](UI-UX/README.md) for frontend details and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the UI architecture notes.
