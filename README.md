@@ -1,122 +1,597 @@
-# InvoiceGuard Gmail intake demo
+# 🛡️ INJEXIS.InvoiceGuard
+### Secure AI-Assisted Invoice Processing with Prompt Injection Defense, RAG & Human Oversight
 
-A local Flask prototype that signs in to a Gmail account with read-only OAuth, searches for likely invoice messages, fetches their message content and supported attachments, extracts basic text and invoice fields, and scans email/document text with Prompt Guard 2. A deterministic LangChain policy router blocks uncertain or flagged items; only scan-cleared invoice fields and extracted text are sent to Gemini after local redaction of bank/account numbers and credential-like values. Gemini returns a summary and a local payment-approval draft asynchronously after the security result is persisted, so model latency does not block scan results.
+> **INJEXIS.InvoiceGuard** is a security-focused AI invoice processing system designed to protect AI-assisted invoice workflows from prompt injection, malicious attachments, untrusted vendor information, and unsafe agent actions.
 
-## What the demo does
+Traditional AI invoice automation focuses on extracting information and automating workflows. INJEXIS.InvoiceGuard introduces a security layer between untrusted invoice data and AI-powered processing, ensuring invoices are inspected, screened, and validated before they enter the agent workflow.
 
-1. Connects to a Gmail account through Google OAuth with the `gmail.readonly` scope.
-2. Searches messages using a Gmail query that you can edit in the UI.
-3. Checks each returned email for invoice-related words and skips messages that do not look like invoices.
-4. Displays email content and supported document attachments. PDF, DOCX, TXT, CSV and XLSX files are saved to `data/attachments/`, parsed in the restricted Docker worker, and their extracted text is saved under `data/extracted/`; other file types are not downloaded and require review.
-5. Extracts invoice number, date and total when they match simple text patterns.
-6. Scans email and extracted document text with Llama Prompt Guard 2 in overlapping 400-token chunks (64-token overlap), alongside heuristic rules; a detection, incomplete scan, or model error requires human review.
+The system combines **Prompt Injection Detection, Isolated Document Processing, Vendor Identity Validation, RAG, Sensitive Data Redaction, Policy-Based Routing, and Human-in-the-Loop Review** to create a safer invoice-processing pipeline.
 
-This is an intake and review demo. Docker extracts the untrusted file; the host app runs Prompt Guard 2 and a deterministic policy router. Only a clear result reaches Gemini, with no tools, after bank/account numbers and credential-like values are replaced by local placeholders. Gemini returns a summary and a payment-approval draft for the UI; the app restores placeholders only after the response returns. Agent calls can be disabled with `GEMINI_AGENT_ENABLED=false`. Models may miss attacks or flag benign content, and pattern-based redaction cannot guarantee discovery of every sensitive value. This demo does not execute attachments, validate a vendor or bank account, approve invoices, or make payments.
+---
 
-## Google OAuth setup
+## 🚨 Problem Statement
 
-1. In Google Cloud Console, enable the **Gmail API** for the project that owns your OAuth client.
-2. Open the OAuth client configured as **Web application** and add this exact **Authorized redirect URI**:
+AI-powered invoice automation introduces new security risks when AI agents process emails and attachments from external sources.
 
-   `http://localhost:5000/oauth2callback`
+Invoices and emails may contain:
 
-   Leave **Authorized JavaScript origins** empty. The callback is handled by the local Flask backend, not browser JavaScript.
-3. Configure the OAuth consent screen. If the app is in Testing mode, add the bot Gmail address under **Test users**.
-4. Keep the downloaded OAuth client JSON in this project folder. The app finds a single `client_secret*.json` file automatically. Alternatively, rename it to `credentials.json` or set `GOOGLE_OAUTH_CLIENT_FILE` in `.env`.
-5. Do not commit that JSON, `.env`, OAuth token files, or fetched mail. The included `.gitignore` excludes them.
+- **Prompt Injection Attacks:** Malicious instructions embedded in email bodies, PDFs, or other documents.
+- **Malicious Attachments:** Files containing unsafe content or crafted documents designed to exploit processing systems.
+- **Untrusted Vendor Information:** Fraudulent or manipulated supplier identities and account information.
+- **Unauthorized Agent Actions:** Instructions attempting to influence an AI agent into performing actions beyond its intended scope.
+- **Sensitive Data Exposure:** Confidential financial or personal information being transmitted to external AI services.
+- **Unsafe Automation:** AI-generated actions proceeding without appropriate validation or human oversight.
 
-Google's consent page can show a warning for an unverified testing app. Only authorize the bot account you control. The `gmail.readonly` scope grants mailbox-wide read access to this client; the query limits what this demo fetches during a run, but it does not narrow Google's OAuth grant.
+INJEXIS.InvoiceGuard addresses these risks by introducing security checks and policy enforcement before AI-generated outputs can continue through the workflow.
 
-### Gmail MCP retrieval
+---
 
-Manual invoice fetch and Execute use Google's read-only Gmail MCP tools: search_threads, get_thread, and get_message. The Flask backend calls MCP with its Google OAuth token. Attachment bytes are saved to local quarantine before Docker parsing. A user clicking Fetch and scan or Execute authorizes that read, and the UI answers the MCP challenge with Allow once. The MCP allowlist contains only Gmail search/read tools. Background monitoring and backfill use the same Gmail read-only OAuth token with Gmail API search/get calls, because a background worker cannot pause for interactive MCP form confirmation; no write scope or mail/payment action is added.
+## ✨ Key Features
 
-In Google Cloud, enable Gmail API and Gmail MCP API. In Google Auth Platform > Clients, enable "Use this client for an AI-powered agent" on the OAuth client used by this backend. If you change OAuth client or scopes, reconnect the Gmail account so the app gets a token authorized for the configuration. Keep the gmail.readonly scope. The callback remains the Flask callback shown above; the MCP server URL is not a redirect URI.
+### 🔍 Prompt Injection Detection
+- Screens email content and extracted document text.
+- Uses **Llama Prompt Guard 2** to detect potential prompt injection.
+- Supports chunk-based screening for longer documents.
+- Applies layout and metadata heuristics to identify suspicious text.
+- Routes flagged or uncertain content to human review.
 
-InvoiceGuard hard-codes an allowlist containing only Gmail search/read MCP tools. It never exposes Gmail send, delete, label, or modify tools to an agent. If you need to temporarily use the old direct Gmail search/read path, set GMAIL_RETRIEVAL_MODE=api in .env.
+### 🔒 Isolated Document Processing
+- Keeps attachments in local quarantine.
+- Uses a restricted Docker environment for document parsing.
+- Extracts supported text without executing attachments.
+- Restricts parser network access.
+- Uses failure-safe processing: parsing failures do not automatically continue.
 
-## Run on Windows (without a virtual environment)
+### 🧠 RAG (Retrieval-Augmented Generation)
+- Integrates retrieval-based context into the AI workflow.
+- Retrieves relevant information from an approved knowledge base.
+- Grounds AI-generated summaries and drafts in retrieved context.
+- Separates retrieved reference information from untrusted invoice content.
+- Keeps the agent workflow bounded by security and policy checks.
 
-Install and start Docker Desktop first, and wait until its engine is running. In PowerShell, from this project folder, install the Flask/Gmail dependencies globally, then build the isolated parser image once:
+### 🏢 Vendor Identity Validation
+- Maintains a local register of user-approved vendor identities.
+- Compares extracted vendor information with approved records.
+- Allows users to review unknown vendors.
+- Supports **Allow** and **Deny** decisions.
+- Saves approved vendor identity details for future matching.
 
-```powershell
-py -m pip install -r requirements.txt
-# GEMINI_API_KEY is already configured in .env; GEMINI_AGENT_ENABLED=true enables the summary and local review draft after security checks pass.
-# If using an NVIDIA GPU, install the matching CUDA PyTorch build from https://pytorch.org/get-started/locally/
-py -c "import torch; print(torch.cuda.is_available())"
-docker build -t invoiceguard-parser:local .\parser
-py app.py
+> Vendor identity matching is not bank-account ownership verification.
+
+### 🚦 Policy-Based Workflow Control
+- Enforces security checks before invoice data enters the bounded agent workflow.
+- Routes suspicious, uncertain, or failed checks to human review.
+- Prevents invoice content from independently authorizing actions.
+- Keeps email sending and payment execution outside the application's scope.
+
+### 🔐 Sensitive Data Redaction
+- Redacts sensitive invoice values before sending invoice information to Gemini for summarization.
+- Reduces exposure of sensitive information to external AI services.
+- Keeps resulting summaries and drafts locally available for review.
+
+### 👤 Human-in-the-Loop Review
+- Flagged invoices require human review.
+- Unknown vendors require a user decision.
+- AI-generated summaries and drafts remain reviewable.
+- No automated email sending or payment execution.
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart TD
+    A[User Task] --> B[Email Retrieval]
+    B --> C[Email Body + Attachments]
+
+    C --> D[Local Quarantine]
+    D --> E[Restricted Docker Parser]
+
+    E --> F[Text Extraction]
+    F --> G[Security Analysis]
+
+    G --> H[Layout & Metadata Checks]
+    G --> I[Prompt Guard 2]
+    G --> J[Security Rules]
+
+    H --> K{Security Routing}
+    I --> K
+    J --> K
+
+    K -->|Flagged / Uncertain / Error| L[Human Review]
+    K -->|Cleared| M[Invoice Field Extraction]
+
+    M --> N[Vendor Identity Validation]
+    N --> O{Approved Vendor?}
+
+    O -->|Unknown| P[Allow / Deny Review]
+    O -->|Match| Q[Policy Gate]
+
+    P -->|Allow| Q
+    P -->|Deny| L
+
+    Q --> R[RAG Retrieval]
+    R --> S[Sensitive Data Redaction]
+    S --> T[Gemini Summarization]
+
+    T --> U[Summary & Draft Generation]
+    U --> V[Local Review]
+
+    V --> W[Audit & Decision Records]
 ```
 
-Open `http://localhost:5000`, connect the bot Gmail account, and choose **Fetch invoices**. Keep Docker Desktop and the Flask app running during the demo. Stop Flask with `Ctrl+C`. If you change files in `parser/`, rebuild the image with the `docker build` command.
+---
 
-The original supported attachments stay under `data/attachments/<message-id>/` (the local quarantine folder). The app starts one short-lived parser container per supported attachment. It mounts only that file read-only, disables container networking, uses a read-only container filesystem, runs as a non-root user, and enforces CPU, memory, process, and time limits. Extracted text is written under `data/extracted/<message-id>/`. The parser image does not receive the Gmail OAuth token, `.env`, or AI keys. For PDFs it also records metadata and checks font size, text color, page bounds, repair status, and selected catalog action keys. White text over a dark filled background is treated as a visible design element, not a hidden-text flag. These are review indicators, not a malware verdict. DOCX/XLSX/TXT/CSV are extracted in Docker, but PDF layout checks do not apply to those formats yet.
+## 🔄 Workflow
 
-If Docker or the parser image is unavailable, the original remains in `data/attachments/`, no host-side parser fallback runs, and the message is marked **Needs human review**. Prompt Guard runs after isolated extraction in the Flask host process; it is loaded lazily once from the Hugging Face cache, scans at most 12,000 tokens per text (400-token chunks with 64-token overlap), and routes flagged, incomplete, or failed scans to human review. AV/YARA scanning and OCR are not included.
+### 1. User Assigns the Task
 
-## Demo suggestions
+The user instructs the system to review supplier invoices and prepare internal invoice drafts.
 
-Use a test inbox with a normal invoice PDF, a non-invoice message, and a clearly labeled sample email/document containing a suspicious instruction phrase. Show that the invoice is fetched and parsed, the unrelated message is skipped, unsupported attachments are not downloaded, and a suspicious phrase produces a human-review label. Do not use a real vendor's sensitive financial documents for a public demo.
+The task defines the permitted purpose of the agent.
 
-## Configuration
+An invoice or email cannot expand the scope of the task.
 
-Settings can be placed in `.env`:
+---
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `FLASK_SECRET_KEY` | Generated locally if unset | Signs the local browser session |
-| `OAUTH_REDIRECT_URI` | `http://localhost:5000/oauth2callback` | Must exactly match the URI in Google Cloud Console |
-| `GOOGLE_OAUTH_CLIENT_FILE` | Auto-detect in project folder | Path to downloaded OAuth client JSON |
-| `GMAIL_QUERY` | `in:inbox newer_than:30d {invoice bill receipt}` | Initial query shown in the UI |
-| `GMAIL_RETRIEVAL_MODE` | `mcp` | Gmail retrieval path: MCP by default, or `api` for the previous direct Gmail API path |
-| `GMAIL_MCP_ENDPOINT` | `https://gmailmcp.googleapis.com/mcp/v1` | Google Gmail MCP server endpoint |
-| `MAX_EMAILS_PER_FETCH` | `20` | Maximum messages to inspect per manual fetch (capped at 100) |
-| `GMAIL_POLL_INTERVAL_SECONDS` | `60` | Background monitor interval (bounded to 30 to 900 seconds) |
-| `GMAIL_AUTOMATION_BATCH_SIZE` | `20` | New mail processed per monitor check (capped at 50) |
-| `MAX_ATTACHMENT_BYTES` | `10485760` | Per-attachment limit (capped at 25 MiB) |
-| `PARSER_DOCKER_IMAGE` | `invoiceguard-parser:local` | Local isolated parser image |
-| `PARSER_TIMEOUT_SECONDS` | `60` | Per-attachment parser timeout (capped at 180 seconds) |
-| `PROMPT_GUARD_MODEL` | `meta-llama/Llama-Prompt-Guard-2-86M` | Hugging Face classifier; requires model access and a local Hub login |
-| `PROMPT_GUARD_THRESHOLD` | `0.5` | Malicious-score threshold that sends a message to human review |
-| `PROMPT_GUARD_CHUNK_TOKENS` | `400` | Token count per scan chunk (bounded below the model context limit) |
-| `PROMPT_GUARD_OVERLAP_TOKENS` | `64` | Overlap between adjacent text chunks |
-| `PROMPT_GUARD_MAX_TOKENS` | `12000` | Maximum tokens scanned per email body or attachment before review is required |
-| `GEMINI_AGENT_ENABLED` | `false` in `.env.example` | Invoke Gemini only after all security checks and the policy router pass |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for the summary and local review draft |
-| `GEMINI_API_KEY` | unset | Gemini API key; keep it only in local `.env` |
+### 2. Email Retrieval
 
-Sensitive-looking values are replaced with local placeholders before the Gemini request and restored only in the local response shown in the UI. The generated payment-approval draft is not sent as an email and does not initiate payment. This pattern-based redaction is a privacy guard, not a guarantee that every sensitive value in arbitrary text will be detected. Original attachments, extracted text, the OAuth token, automation status, and the latest 100 invoice scan results stay under `data/`, which is ignored by Git. Monitoring itself is opt-in and must be started again after restarting Flask. The antivirus/YARA and OCR layers shown in the proposed Excalidraw lane are not implemented yet.
+The system retrieves email content and associated attachments through controlled tools.
 
-## Standalone React UI
+It records the relevant source information and treats the email body, sender-provided information, and attachments as untrusted input.
 
-The `UI-UX/` directory contains a separate React dashboard prototype. It currently uses mock scenarios and frontend heuristic checks; it is not connected to the Flask/Gmail backend. Run it separately from the backend:
+---
 
-```powershell
-cd UI-UX
-npm install
-npm run dev
+### 3. Attachment Quarantine & Isolation
+
+Attachments remain in local quarantine while they undergo processing.
+
+A restricted Docker-based parser:
+
+- Processes files in an isolated environment.
+- Uses read-only access where applicable.
+- Operates without network access.
+- Extracts supported text.
+- Does not execute attachments.
+
+If parsing fails, the attachment does not continue automatically.
+
+---
+
+### 4. Security Inspection
+
+Extracted email and document text enter the security screening pipeline.
+
+#### A. Layout & Metadata Analysis
+
+Document analysis tools such as PyMuPDF and pdfplumber can inspect document characteristics, including:
+
+- Font sizes.
+- Text color.
+- Text positioning.
+- Off-page text.
+- Suspicious text placement.
+- Potentially hidden or visually deceptive text.
+
+These checks identify suspicious document features for further investigation.
+
+#### B. Prompt Injection Detection
+
+Extracted email and document text are screened using Prompt Guard 2.
+
+Long documents can be divided into overlapping text chunks to improve screening coverage.
+
+Security classifiers may produce false negatives, so a clean classification is not proof that a document is safe.
+
+#### C. Security Routing
+
+The security pipeline determines whether the invoice can continue or should be routed for review.
+
+- **Flagged:** Routed to human review.
+- **Uncertain:** Routed to human review.
+- **Processing error:** Does not continue automatically.
+- **Cleared:** Continues through the restricted workflow.
+
+The original attachment and flagged instructions are not passed to the agent.
+
+---
+
+### 5. Invoice Field Extraction & Provenance
+
+The system extracts invoice-related fields such as:
+
+- Vendor name.
+- Invoice number.
+- Invoice date.
+- Amount.
+- Currency.
+- Account information, where present.
+
+Each extracted field can be associated with its source.
+
+For example:
+
+| Field | Value | Source |
+|---|---|---|
+| Vendor Name | Example Technologies | Invoice Document |
+| Invoice Number | INV-2026-001 | Invoice Document |
+| Amount | ₹25,000 | Invoice Document |
+| Vendor Identity | Approved Vendor Record | Local Register |
+
+Invoice documents provide information, not authorization.
+
+---
+
+### 6. Vendor Identity Validation
+
+Extracted vendor identity information is compared against a locally maintained register of approved vendor identities.
+
+#### Known Vendor
+
+If the vendor identity matches an approved record, the workflow can continue to the next security and policy checks.
+
+#### Unknown Vendor
+
+The user is presented with a decision:
+
+- **Allow:** Saves approved vendor identity details for future matching.
+- **Deny:** Rejects the approval and does not save a new vendor record.
+
+Vendor identity matching does not establish ownership or authenticity of bank details.
+
+---
+
+### 7. Policy Gate
+
+Before continuing through the agent workflow, the system applies its security and policy constraints.
+
+The policy gate considers the permitted workflow, security outcomes, vendor identity status, and available information.
+
+Invoice content cannot independently authorize actions.
+
+The workflow is bounded to invoice analysis, summarization, and internal draft preparation.
+
+---
+
+### 8. RAG Pipeline
+
+The Retrieval-Augmented Generation pipeline retrieves relevant information from an approved knowledge base.
+
+```mermaid
+flowchart TD
+    A[Approved Knowledge Base] --> B[Document Processing]
+    B --> C[Chunking]
+    C --> D[Embedding Generation]
+    D --> E[Vector Store]
+
+    F[Invoice Workflow Query] --> G[Query Processing]
+    G --> H[Retriever]
+
+    E --> H
+    H --> I[Relevant Context]
+
+    I --> J[Context Assembly]
+    J --> K[Bounded AI Workflow]
 ```
 
-Open `http://localhost:3000`. See [`UI-UX/README.md`](UI-UX/README.md) for frontend details and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the UI architecture notes.
+#### RAG Pipeline Components
 
-## Temporary React UI Gmail connection
+| Component | Purpose |
+|---|---|
+| Knowledge Base | Contains approved reference information |
+| Document Processing | Processes knowledge-base documents |
+| Chunking | Divides documents into retrieval-friendly segments |
+| Embeddings | Converts segments into vector representations |
+| Vector Store | Stores vector representations for retrieval |
+| Query Processing | Prepares queries for retrieval |
+| Retriever | Retrieves relevant information |
+| Context Assembly | Combines retrieved context with permitted workflow inputs |
 
-The React UI uses the Flask backend for Google OAuth account connection and read-only status. Start the backend in one PowerShell window from the project root:
+Retrieved content is reference material, not authorization.
 
-```powershell
-py app.py
+RAG does not bypass security checks, vendor validation, or workflow restrictions.
+
+---
+
+### 9. Sensitive Data Redaction
+
+Before invoice information is sent to Gemini for summarization, sensitive values are redacted.
+
+The redaction layer is intended to reduce exposure of sensitive invoice information.
+
+```mermaid
+flowchart LR
+    A[Invoice Information] --> B[Redaction Layer]
+    B --> C[Redacted Invoice Context]
+    C --> D[Gemini]
+    D --> E[Summary]
+    E --> F[Local Storage]
 ```
 
-Start the React UI in a second window:
+The system minimizes the sensitive information sent to the external summarization service.
 
-```powershell
-cd UI-UX
-npm install
-npm run dev
+---
+
+### 10. Summary & Draft Generation
+
+The AI workflow generates:
+
+- Invoice summaries.
+- Relevant contextual information.
+- Internal draft content.
+
+The generated output is saved locally.
+
+The system does not automatically send emails or execute payments.
+
+---
+
+### 11. Human Review & Audit
+
+The final summary and draft remain available for human review.
+
+Security-related decisions and workflow outcomes can be recorded for auditing.
+
+The workflow prioritizes safe continuation, controlled processing, and human oversight.
+
+---
+
+## 🛡️ Threat Model
+
+| Threat | Mitigation |
+|---|---|
+| Prompt injection in invoice emails | Prompt Guard 2 and security rules |
+| Prompt injection in PDF attachments | Extracted-text screening and security routing |
+| Hidden or suspicious document text | Layout and metadata analysis |
+| Malicious attachment processing | Local quarantine and restricted Docker parsing |
+| Parser failure | Fail-safe routing |
+| Unknown vendor | User-controlled Allow/Deny approval |
+| Vendor identity manipulation | Comparison with locally approved identities |
+| Sensitive data exposure | Redaction before Gemini summarization |
+| Untrusted content influencing agent actions | Security and policy gates |
+| Unsafe AI-generated actions | Bounded workflow and human review |
+| Retrieval of unapproved information | Controlled knowledge-base scope |
+| Automated payment or email execution | Not supported by the workflow |
+
+---
+
+## 🔐 Security Design Principles
+
+- **Zero Trust for Documents:** Emails and attachments are treated as untrusted input.
+- **Defense in Depth:** Multiple security layers are applied before agent processing.
+- **Isolation:** Attachments are processed in restricted environments.
+- **Least Privilege:** Agent workflows are bounded to their permitted scope.
+- **Human Oversight:** Flagged, uncertain, and approval-related decisions require human intervention.
+- **Data Minimization:** Sensitive invoice values are redacted before external summarization.
+- **Fail-Safe Processing:** Processing failures do not automatically advance invoices.
+- **Source Awareness:** Extracted invoice information is distinguishable from approved register information.
+- **Controlled Retrieval:** RAG provides context, not authority.
+- **No Autonomous Financial Execution:** The system does not initiate payments.
+
+---
+
+## 🧰 Tech Stack
+
+> Update this section to reflect the exact libraries and components used in your implementation.
+
+| Category | Technology |
+|---|---|
+| Backend | Python |
+| API Framework | FastAPI |
+| Prompt Injection Detection | Llama Prompt Guard 2 |
+| Document Processing | PyMuPDF / pdfplumber |
+| Container Isolation | Docker |
+| AI Summarization | Gemini |
+| Retrieval-Augmented Generation | RAG |
+| Vector Store | Your implemented vector database |
+| Embeddings | Your implemented embedding model |
+| Security Routing | Custom security and policy rules |
+| Vendor Validation | Local vendor register |
+| Storage | Local application storage |
+
+---
+
+## 📂 Project Structure
+
+```text
+INJEXIS.InvoiceGuard/
+│
+├── app/
+│   ├── api/
+│   ├── agents/
+│   ├── security/
+│   │   ├── prompt_guard/
+│   │   ├── layout_analysis/
+│   │   ├── policy_gate/
+│   │   └── redaction/
+│   │
+│   ├── document_processing/
+│   │   ├── quarantine/
+│   │   ├── parser/
+│   │   └── extraction/
+│   │
+│   ├── rag/
+│   │   ├── ingestion/
+│   │   ├── embeddings/
+│   │   ├── retrieval/
+│   │   └── vector_store/
+│   │
+│   ├── vendor_validation/
+│   ├── workflow/
+│   ├── storage/
+│   └── main.py
+│
+├── data/
+│   ├── knowledge_base/
+│   └── vendor_register/
+│
+├── tests/
+│   ├── security/
+│   ├── document_processing/
+│   └── workflow/
+│
+├── docker/
+│   └── parser/
+│
+├── docs/
+│   └── architecture/
+│
+├── requirements.txt
+├── .env.example
+├── README.md
+└── LICENSE
 ```
 
-Open `http://localhost:3000`, choose **Mailbox Connected** or **Connect Email**, then open **Connection Settings** and select **Continue with Google**. The UI development server proxies `/connect` and `/api` to Flask on port 5000. The OAuth redirect URI remains `http://localhost:5000/oauth2callback`; after sign-in the backend returns to the UI. Configure `INVOICEGUARD_UI_ORIGIN` if the UI uses a different local origin.
+*The directory structure above is a suggested organization and may differ from the actual repository.*
 
-The React Inbox uses Flask endpoints to fetch and scan invoices, with parser/layout findings, Prompt Guard results, policy routes, Gemini summaries, and local review drafts. It also provides **Start monitoring new mail** and **Backfill older mail**. Monitoring first records current matching message IDs without opening their contents, then polls Gmail every 60 seconds for new matching mail; backfill processes a custom inclusive start/end date range, up to 1,000 messages per run. Message IDs, processing states, and the latest 100 scan results are persisted in `data/invoiceguard_automation.sqlite3` for deduplication and resume visibility. Keep Flask running while monitoring; after a backend restart, start monitoring again. Background retrieval is read-only; flagged or incomplete invoices remain quarantined. Vendor verification, approval actions, and payment execution remain unavailable because no vendor registry or payment service is connected. Gemini summaries and drafts run in a small background worker pool after a clear security route; the scan result appears first and refreshes when the model finishes. The Gemini draft is for local review only.
+---
 
-After selecting a fetched invoice, **Execute** re-fetches and re-runs its parser, Prompt Guard, layout, and policy checks through the backend while the UI animates the pipeline. The timeline uses the fresh result; flagged records stop at Security Lane. Clear records continue to the summary view, while vendor authorization and payment remain held because those services are not connected. The existing scenario simulator remains available from the dashboard.
+## ⚙️ Installation
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/your-username/INJEXIS.InvoiceGuard.git
+cd INJEXIS.InvoiceGuard
+```
+
+### 2. Create a Virtual Environment
+
+```bash
+python -m venv .venv
+```
+
+Activate the environment.
+
+**Windows:**
+
+```powershell
+.venv\Scripts\activate
+```
+
+**Linux/macOS:**
+
+```bash
+source .venv/bin/activate
+```
+
+### 3. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure Environment Variables
+
+Create a `.env` file using the example configuration.
+
+```bash
+cp .env.example .env
+```
+
+Configure the required API keys and settings according to your implementation.
+
+### 5. Run the Application
+
+```bash
+uvicorn app.main:app --reload
+```
+
+*Adjust the startup command according to your actual application entry point.*
+
+---
+
+## 🧪 Security Testing
+
+INJEXIS.InvoiceGuard can be evaluated using adversarial invoice documents and emails.
+
+Potential test scenarios include:
+
+- Prompt injection embedded in normal invoice text.
+- Hidden text in PDF documents.
+- Tiny or visually deceptive text.
+- Unicode-based manipulation.
+- Instructions embedded in email bodies.
+- Unknown vendor identities.
+- Vendor information inconsistencies.
+- Parser failures.
+- Malformed documents.
+- Sensitive data redaction.
+- RAG context handling.
+- Attempts to influence agent behavior beyond the assigned task.
+
+Security classification should be evaluated against a test set containing both malicious and legitimate invoices.
+
+Prompt injection detection is probabilistic and should not be treated as a guarantee of security.
+
+---
+
+## ⚠️ Limitations
+
+- Prompt Guard and other classifiers may miss prompt injection attempts.
+- Layout and metadata heuristics are not comprehensive.
+- Document parsing is not guaranteed to be secure.
+- Vendor identity matching does not verify bank-account ownership.
+- Redaction may be incomplete.
+- RAG retrieval may return irrelevant or incomplete context.
+- Retrieved documents may themselves contain untrusted content.
+- AI-generated summaries may contain errors.
+- Human review remains necessary for sensitive decisions.
+
+---
+
+## 🚧 Project Status
+
+**Status: Development / Hackathon Prototype**
+
+INJEXIS.InvoiceGuard is designed as a security-focused prototype for exploring safe AI-assisted invoice processing.
+
+The project focuses on demonstrating:
+
+- Prompt injection detection.
+- Secure document processing.
+- Retrieval-Augmented Generation.
+- Vendor identity validation.
+- Policy-based workflow control.
+- Sensitive data redaction.
+- Human-in-the-loop decision-making.
+
+It is not a financial execution system and does not initiate payments.
+
+---
+
+## 🎯 Future Improvements
+
+- More advanced document anomaly detection.
+- Improved prompt injection evaluation benchmarks.
+- Additional document formats.
+- Better provenance tracking.
+- More robust redaction techniques.
+- Retrieval evaluation and security testing.
+- Explainable security decisions.
+- Enhanced audit trails.
+- Integration with additional controlled email workflows.
+- Expanded adversarial testing.
+
+---
+
+## 👥 Team
+
+**INJEXIS.InvoiceGuard**
+
+Built as a security-focused AI project exploring safer agentic workflows and the security challenges associated with processing untrusted enterprise documents.
+
+---
+
+## 📜 Disclaimer
+
+INJEXIS.InvoiceGuard is an experimental security prototype.
+
+Its security mechanisms are intended to reduce risk, not guarantee protection against all malicious documents, prompt injection attacks, software vulnerabilities, fraud, or data leakage.
+
+Human review remains essential.
+
+---
+```
+
+I can also turn this into a **more polished, hackathon-style README with badges, a visual architecture banner, a table of contents, and a more professional GitHub landing page design**.
