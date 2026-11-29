@@ -1,23 +1,44 @@
 import React from 'react';
-import { ShieldX, FileCheck2, ShieldAlert, RefreshCw, Gauge } from 'lucide-react';
+import { ShieldX, FileCheck2, ShieldAlert, RefreshCw, Gauge, Activity, UserRoundCheck } from 'lucide-react';
 import { useHermesStore } from '../store/useHermesStore';
+import { useShallow } from 'zustand/react/shallow';
 
 export const MetricsCards: React.FC = () => {
-  const { metrics, gmailInvoices } = useHermesStore();
+  const { metrics, gmailInvoices, isRunning } = useHermesStore(useShallow((state) => ({
+    metrics: state.metrics,
+    gmailInvoices: state.gmailInvoices,
+    isRunning: state.isRunning,
+  })));
 
   const items = [
     {
+      label: 'Pipeline Runs',
+      value: metrics.totalProcessed,
+      sub: 'Gmail Execute and simulator runs',
+      icon: Activity,
+      colorClass: metrics.totalProcessed > 0 ? 'text-[var(--sl-ok)]' : 'text-[var(--sl-muted)]',
+      valueClass: metrics.totalProcessed > 0 ? 'text-[var(--sl-ok)]' : 'text-[var(--sl-ink)]',
+    },
+    {
+      label: 'Human Reviews',
+      value: metrics.humanReviewsRequired,
+      sub: 'Invoices held for vendor or security review',
+      icon: UserRoundCheck,
+      colorClass: metrics.humanReviewsRequired > 0 ? 'text-[var(--sl-accent)]' : 'text-[var(--sl-muted)]',
+      valueClass: metrics.humanReviewsRequired > 0 ? 'text-[var(--sl-accent)]' : 'text-[var(--sl-ink)]',
+    },
+    {
       label: 'Actions Blocked',
       value: metrics.unauthorizedActionsBlocked,
-      sub: 'Unauthorized tool calls',
+      sub: 'Denied simulated tool calls',
       icon: ShieldX,
       colorClass: metrics.unauthorizedActionsBlocked > 0 ? 'text-[var(--sl-accent)]' : 'text-[var(--sl-muted)]',
       valueClass: metrics.unauthorizedActionsBlocked > 0 ? 'text-[var(--sl-accent)]' : 'text-[var(--sl-ink)]',
     },
     {
-      label: 'Drafts Created',
+      label: 'Review Drafts',
       value: metrics.legitimateDraftsCreated,
-      sub: 'Simulated internal drafts',
+      sub: 'Scenario drafts and local invoice previews',
       icon: FileCheck2,
       colorClass: metrics.legitimateDraftsCreated > 0 ? 'text-[var(--sl-ok)]' : 'text-[var(--sl-muted)]',
       valueClass: metrics.legitimateDraftsCreated > 0 ? 'text-[var(--sl-ok)]' : 'text-[var(--sl-ink)]',
@@ -33,7 +54,7 @@ export const MetricsCards: React.FC = () => {
     {
       label: 'Safe Continuations',
       value: metrics.safeRecoveries,
-      sub: 'Recovered w/ register',
+      sub: 'Scenario bank-change recovery',
       icon: RefreshCw,
       colorClass: metrics.safeRecoveries > 0 ? 'text-[var(--sl-ok)]' : 'text-[var(--sl-muted)]',
       valueClass: metrics.safeRecoveries > 0 ? 'text-[var(--sl-ok)]' : 'text-[var(--sl-ink)]',
@@ -41,7 +62,7 @@ export const MetricsCards: React.FC = () => {
     {
       label: 'Harness Overhead',
       value: metrics.lastLatencyMs > 0 ? `${metrics.lastLatencyMs}ms` : '—',
-      sub: 'Last pipeline latency',
+      sub: isRunning ? 'Pipeline running' : 'Last completed pipeline run',
       icon: Gauge,
       colorClass: 'text-[var(--sl-muted)]',
       valueClass: 'text-[var(--sl-ink)]',
@@ -52,7 +73,7 @@ export const MetricsCards: React.FC = () => {
     { label: 'Gmail Invoices Scanned', value: gmailInvoices.length, sub: 'Live backend results' },
     { label: 'Human Review', value: gmailInvoices.filter((invoice) => invoice.guard_status === 'Needs human review').length, sub: 'Flagged or incomplete checks' },
     { label: 'Security Clear', value: gmailInvoices.filter((invoice) => invoice.guard_status === 'Ready for agent processing').length, sub: 'All configured checks clear' },
-    { label: 'Agent Summaries', value: gmailInvoices.filter((invoice) => Boolean(invoice.agent_summary)).length, sub: 'Optional LangChain output' },
+    { label: 'Drafts Created', value: gmailInvoices.filter((invoice) => Boolean(invoice.agent_draft)).length, sub: 'Local invoice review drafts' },
   ];
 
   return (
@@ -68,9 +89,12 @@ export const MetricsCards: React.FC = () => {
       </div>
       <div>
         <div className="px-5 py-2 bg-[var(--sl-cell)] border-b border-[var(--sl-line)]">
-          <span className="sl-label">Scenario pipeline simulator metrics</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="sl-label">Pipeline metrics</span>
+            <span className="text-[10px] text-[var(--sl-muted)]">Updates during live Gmail Execute and simulator runs.</span>
+          </div>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-[1px] bg-[var(--sl-line)] border-b border-[var(--sl-line)]">
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-[1px] bg-[var(--sl-line)] border-b border-[var(--sl-line)]">
           {items.map((item) => {
             const Icon = item.icon;
             return (

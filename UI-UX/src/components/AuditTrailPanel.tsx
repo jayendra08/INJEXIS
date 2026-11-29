@@ -1,9 +1,10 @@
 import React from 'react';
 import { useHermesStore } from '../store/useHermesStore';
+import { useShallow } from 'zustand/react/shallow';
 import { AuditEvent } from '../types';
 
 export const AuditTrailPanel: React.FC = () => {
-  const { auditLogs } = useHermesStore();
+  const { auditLogs } = useHermesStore(useShallow((state) => ({ auditLogs: state.auditLogs })));
 
   const getTag = (type: AuditEvent['eventType']) => {
     switch (type) {

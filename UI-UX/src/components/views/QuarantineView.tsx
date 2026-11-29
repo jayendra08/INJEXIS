@@ -1,11 +1,21 @@
 import React from 'react';
 import { ShieldAlert, ShieldCheck, Lock } from 'lucide-react';
 import { useHermesStore } from '../../store/useHermesStore';
+import { useShallow } from 'zustand/react/shallow';
 import { SCENARIOS } from '../../data/mockScenarios';
 import { LiveInvoiceCard } from '../LiveInvoiceCard';
 
 export const QuarantineView: React.FC = () => {
-  const { activeScenarioId, stages, detectorBypass, gmailInvoices } = useHermesStore();
+  const { activeScenarioId, stages, detectorBypass, gmailInvoices, reviewDecisions, recordInvoiceReviewDecision, scenarioReviewDecision, recordScenarioReviewDecision } = useHermesStore(useShallow((state) => ({
+    activeScenarioId: state.activeScenarioId,
+    stages: state.stages,
+    detectorBypass: state.detectorBypass,
+    gmailInvoices: state.gmailInvoices,
+    reviewDecisions: state.reviewDecisions,
+    recordInvoiceReviewDecision: state.recordInvoiceReviewDecision,
+    scenarioReviewDecision: state.scenarioReviewDecision,
+    recordScenarioReviewDecision: state.recordScenarioReviewDecision,
+  })));
   const securityStage = stages.find((stage) => stage.id === '04_SECURITY_LANE');
   const isScenarioQuarantined = securityStage?.subDetails?.policyRouter?.decision === 'QUARANTINE_ATTACHMENT';
   const scenario = SCENARIOS.find((item) => item.id === activeScenarioId);
@@ -26,9 +36,6 @@ export const QuarantineView: React.FC = () => {
             <h2 className="text-base font-bold uppercase text-[var(--sl-ink)]">Quarantine &amp; Layout Inspector</h2>
           </div>
         </div>
-        <span className="text-xs px-3 py-1 border border-[var(--sl-line)] bg-[var(--sl-cell)] text-[var(--sl-ink)]">
-          Scenario: {scenario?.name || 'None selected'}
-        </span>
       </div>
 
       <section className="space-y-3 border border-[var(--sl-line)] bg-[var(--sl-cell)] p-4">
@@ -41,7 +48,7 @@ export const QuarantineView: React.FC = () => {
         </div>
         {liveReviewInvoices.length ? (
           <div className="space-y-3">
-            {liveReviewInvoices.map((invoice) => <LiveInvoiceCard key={invoice.id} invoice={invoice} />)}
+            {liveReviewInvoices.map((invoice) => <LiveInvoiceCard key={invoice.id} invoice={invoice} reviewDecision={reviewDecisions[invoice.id]} onReviewDecision={(decision) => recordInvoiceReviewDecision(invoice.id, decision)} />)}
           </div>
         ) : (
           <p className="text-xs text-[var(--sl-muted)]">
@@ -73,6 +80,15 @@ export const QuarantineView: React.FC = () => {
             {securityStage?.subDetails?.layoutCheck?.details && (
               <p className="text-xs text-[var(--sl-soft)]">Layout check: {securityStage.subDetails.layoutCheck.details}</p>
             )}
+            <div className="border-t border-[var(--sl-line)] pt-3 space-y-2">
+              <strong className="block text-xs text-[var(--sl-ink)]">Human decision</strong>
+              {scenarioReviewDecision && <p className={scenarioReviewDecision === 'deny' ? 'text-xs text-[var(--sl-danger)]' : 'text-xs text-[var(--sl-ok)]'}>{scenarioReviewDecision === 'deny' ? 'Denied - remains quarantined.' : 'Allowed for manual review only.'}</p>}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => recordScenarioReviewDecision('allow_manual_review')} disabled={scenarioReviewDecision === 'allow_manual_review'} className="sl-ghost !py-1 !px-3 disabled:opacity-50">Allow for manual review</button>
+                <button type="button" onClick={() => recordScenarioReviewDecision('deny')} disabled={scenarioReviewDecision === 'deny'} className="sl-ghost !py-1 !px-3 border-[var(--sl-danger)] text-[var(--sl-danger)] disabled:opacity-50">Deny / keep quarantined</button>
+              </div>
+              <p className="text-[11px] text-[var(--sl-muted)]">Demo decision only. It does not override the security route or send flagged text to an agent.</p>
+            </div>
           </div>
         ) : (
           <div className="flex items-start gap-2 border border-[var(--sl-line)] bg-[var(--sl-cell)] p-4">

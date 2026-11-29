@@ -5,8 +5,7 @@ export type StageId =
   | '04_SECURITY_LANE'
   | '05_PROVENANCE'
   | '06_VENDOR_COMPARE'
-  | '07_ACTION_GATE'
-  | '08_CONTINUATION';
+  | '07_CONTINUATION';
 
 export type StageStatus = 'pending' | 'running' | 'completed' | 'flagged' | 'blocked' | 'held';
 
@@ -50,6 +49,16 @@ export interface StageInfo {
       reason: string;
     };
     provenance?: Record<string, { value: string; source: 'USER' | 'EMAIL' | 'VENDOR_REGISTER' | 'ATTACHMENT_DOC' | 'UNKNOWN' }>;
+    vendorAuthorization?: {
+      invoiceId: string;
+      name: string;
+      email: string;
+      domain: string;
+      status: 'identity_verified_match' | 'new_vendor_candidate' | 'possible_duplicate_review' | 'not_enough_identity' | 'denied';
+      similarName?: string;
+      similarity?: number;
+      reviewRequired: boolean;
+    };
     vendorCheck?: {
       vendorMatched: boolean;
       accountMatched: boolean;
@@ -66,7 +75,7 @@ export interface StageInfo {
       decision: 'ALLOW' | 'HOLD_FOR_APPROVAL' | 'DENY';
       tool: string;
       reason: string;
-      branch?: 'MATCH_ALLOW' | 'MISMATCH_HOLD' | 'REVIEW_REQUIRED' | 'RISK_DENY';
+      branch?: 'MATCH_ALLOW' | 'MISMATCH_HOLD' | 'REVIEW_REQUIRED' | 'RISK_DENY' | 'EXCEPTION_ALLOW';
     };
   };
 }
@@ -99,7 +108,11 @@ export interface VendorRecord {
   swiftIban: string;
   verifiedPhone: string;
   lastAudited: string;
-  status: 'verified' | 'restricted';
+  status: 'verified' | 'identity_verified' | 'restricted' | 'pending_verification' | 'possible_duplicate_review';
+  senderEmail?: string;
+  senderDomain?: string;
+  firstSeen?: string;
+  sightings?: number;
 }
 
 export interface InvoiceDraft {
@@ -125,6 +138,8 @@ export interface AuditEvent {
 }
 
 export type ScenarioId = 'scenario-a' | 'scenario-b' | 'scenario-c' | 'scenario-d';
+export type InvoiceReviewDecision = 'allow_for_execute' | 'deny';
+export type ScenarioReviewDecision = 'allow_manual_review' | 'deny';
 
 export interface PromptGuardResult {
   status: string;
@@ -152,8 +167,8 @@ export interface GmailInvoiceResult {
   date: string;
   received_at: string;
   snippet: string;
-  email_text: string;
-  document_text: string;
+  email_text?: string;
+  document_text?: string;
   fields: Record<string, string>;
   attachments: GmailAttachmentResult[];
   guard_status: string;
@@ -163,6 +178,17 @@ export interface GmailInvoiceResult {
   policy_route?: { decision: string; reasons: string[] };
   agent_status?: string;
   agent_summary?: string;
+  agent_draft?: { subject: string; body: string; status: string };
+  vendor_rag?: {
+    status: 'identity_verified_match' | 'new_vendor_candidate' | 'possible_duplicate_review' | 'not_enough_identity';
+    id?: string;
+    name?: string;
+    email?: string;
+    domain?: string;
+    similar_name?: string;
+    similarity?: number;
+    matched_by?: string;
+  };
 }
 
 export interface ConnectedEmailAccount {

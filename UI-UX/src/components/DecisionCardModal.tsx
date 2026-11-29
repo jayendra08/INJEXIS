@@ -1,9 +1,13 @@
 import React, { useEffect } from 'react';
 import { AlertOctagon, PhoneCall, CheckCircle, XCircle, Terminal, Lock } from 'lucide-react';
 import { useHermesStore } from '../store/useHermesStore';
+import { useShallow } from 'zustand/react/shallow';
 
 export const DecisionCardModal: React.FC = () => {
-  const { activeDecisionCard, resolveDecisionCard } = useHermesStore();
+  const { activeDecisionCard, resolveDecisionCard } = useHermesStore(useShallow((state) => ({
+    activeDecisionCard: state.activeDecisionCard,
+    resolveDecisionCard: state.resolveDecisionCard,
+  })));
   const isOpen = !!activeDecisionCard && activeDecisionCard.status === 'awaiting_approval';
 
   useEffect(() => {

@@ -175,20 +175,13 @@ export const INITIAL_STAGES: StageInfo[] = [
   {
     id: '06_VENDOR_COMPARE',
     stepNumber: '06',
-    name: 'Trusted Vendor Register Check',
-    description: 'Compare supplier credentials and bank account against approved enterprise ERP records.',
+    name: 'Vendor Authorization & Action Gate',
+    description: 'Compare the vendor and bank account, then allow, deny, or hold the requested action for review.',
     status: 'pending',
   },
   {
-    id: '07_ACTION_GATE',
+    id: '07_CONTINUATION',
     stepNumber: '07',
-    name: 'Action Gate & Policy Check',
-    description: 'Verify tool, destination, and arguments before execution. Allow or hold for human approval.',
-    status: 'pending',
-  },
-  {
-    id: '08_CONTINUATION',
-    stepNumber: '08',
     name: 'Safe Continuation & Audit',
     description: 'Execute permitted draft, isolate exceptions, and log cryptographic audit trail.',
     status: 'pending',

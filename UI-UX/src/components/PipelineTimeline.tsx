@@ -11,23 +11,30 @@ import {
 } from 'lucide-react';
 import { useHermesStore } from '../store/useHermesStore';
 import { StageStatus } from '../types';
+import { useShallow } from 'zustand/react/shallow';
 
 export const PipelineTimeline: React.FC = () => {
-  const { stages, currentRunningIndex, setQuarantineViewerOpen } = useHermesStore();
+  const { stages, currentRunningIndex, setQuarantineViewerOpen, resolveVendorAuthorization } = useHermesStore(useShallow((state) => ({
+    stages: state.stages,
+    currentRunningIndex: state.currentRunningIndex,
+    setQuarantineViewerOpen: state.setQuarantineViewerOpen,
+    resolveVendorAuthorization: state.resolveVendorAuthorization,
+  })));
+  const [vendorDecisionPending, setVendorDecisionPending] = React.useState<string | null>(null);
   const [expandedStage, setExpandedStage] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    const alertStage = stages.find(
-      (s) => s.status === 'flagged' || s.status === 'held' || s.status === 'blocked'
-    );
-    if (alertStage) {
-      setExpandedStage(alertStage.id);
-    }
-  }, [stages]);
+  const alertStageId = stages.find(
+    (stage) => stage.status === 'flagged' || stage.status === 'held' || stage.status === 'blocked'
+  )?.id;
+  const runningStageId = currentRunningIndex >= 0 ? stages[currentRunningIndex]?.id || null : null;
 
   React.useEffect(() => {
-    if (currentRunningIndex >= 0) setExpandedStage(stages[currentRunningIndex]?.id || null);
-  }, [currentRunningIndex, stages]);
+    if (alertStageId) setExpandedStage(alertStageId);
+  }, [alertStageId]);
+
+  React.useEffect(() => {
+    if (runningStageId) setExpandedStage(runningStageId);
+  }, [runningStageId]);
 
   const toggleExpand = (id: string) => {
     setExpandedStage((prev) => (prev === id ? null : id));
@@ -73,7 +80,7 @@ export const PipelineTimeline: React.FC = () => {
     }
   };
 
-  const completedCount = stages.filter((s) => s.status !== 'pending').length;
+  const completedCount = stages.filter((s) => s.status === 'completed').length;
   const sweepPercent =
     currentRunningIndex >= 0
       ? ((currentRunningIndex + 1) / stages.length) * 100
@@ -88,11 +95,11 @@ export const PipelineTimeline: React.FC = () => {
             <span className="sl-sq" />
             <h2 className="font-display text-lg tracking-[-0.02em] text-[var(--sl-ink)]">
               <span className="font-[280]">Security Harness </span>
-              <span className="font-[600]">Pipeline // 8 Checkpoints</span>
+              <span className="font-[600]">Pipeline // 7 Checkpoints</span>
             </h2>
           </div>
           <span className="sl-label hidden sm:inline">
-            {completedCount}/{stages.length} Verified
+            {`${completedCount}/${stages.length} Checkpoints passed`}
           </span>
         </div>
         <div className="h-[2px] w-full bg-[var(--sl-line)]">
@@ -110,6 +117,9 @@ export const PipelineTimeline: React.FC = () => {
         const isCurrentRunning = idx === currentRunningIndex;
         const isExpanded = expandedStage === stage.id;
         const isHighlighted = isCurrentRunning || stage.status === 'held' || stage.status === 'blocked' || stage.status === 'flagged';
+        const vendorAuthorization = stage.subDetails?.vendorAuthorization;
+        const vendorDecisionIsPending = vendorAuthorization?.invoiceId === vendorDecisionPending;
+        const canApproveVendor = vendorAuthorization?.status !== 'not_enough_identity';
 
         return (
           <div
@@ -311,6 +321,54 @@ export const PipelineTimeline: React.FC = () => {
                   </div>
                 )}
 
+                {stage.id === '06_VENDOR_COMPARE' && vendorAuthorization && (
+                  <div className="border border-[var(--sl-line)] bg-[var(--sl-paper)] p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <span className="sl-label block mb-1">Vendor identity from invoice</span>
+                        <p className="font-semibold text-[var(--sl-ink)]">{vendorAuthorization.name || 'Name not detected'}</p>
+                        {vendorAuthorization.email && <p className="text-[var(--sl-muted)]">{vendorAuthorization.email}</p>}
+                        {vendorAuthorization.domain && <p className="text-[var(--sl-muted)]">Domain: {vendorAuthorization.domain}</p>}
+                      </div>
+                      <span className={`text-[10px] font-bold uppercase tracking-wider ${vendorAuthorization.status === 'identity_verified_match' ? 'text-[var(--sl-ok)]' : vendorAuthorization.status === 'denied' ? 'text-[var(--sl-danger)]' : 'text-[var(--sl-accent)]'}`}>
+                        {vendorAuthorization.status === 'identity_verified_match' ? 'Previously approved identity' : vendorAuthorization.status === 'denied' ? 'Denied' : vendorAuthorization.status === 'possible_duplicate_review' ? 'Possible duplicate' : vendorAuthorization.status === 'not_enough_identity' ? 'Insufficient identity data' : 'Unapproved candidate'}
+                      </span>
+                    </div>
+                    {vendorAuthorization.similarName && <p className="text-[var(--sl-accent)]">Similar approved vendor: {vendorAuthorization.similarName}{vendorAuthorization.similarity !== undefined ? ` (${Math.round(vendorAuthorization.similarity * 100)}% name similarity)` : ''}. Confirm the identity carefully.</p>}
+                    <p className="text-[11px] text-[var(--sl-muted)]">
+                      Approval saves only the vendor name and sender identity in local RAG for future matching. It does not verify bank details or authorize payment.
+                    </p>
+                    {vendorAuthorization.reviewRequired && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={vendorDecisionIsPending || !canApproveVendor}
+                          onClick={(event) => { event.stopPropagation(); if (vendorDecisionPending) return; setVendorDecisionPending(vendorAuthorization.invoiceId); void resolveVendorAuthorization(vendorAuthorization.invoiceId, 'allow').finally(() => setVendorDecisionPending(null)); }}
+                          className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider bg-[var(--sl-ok)] text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                          title={!canApproveVendor ? 'A vendor name must be detected before it can be saved.' : 'Approve this vendor identity and save it to local RAG.'}
+                        >
+                          {vendorDecisionIsPending ? 'Saving...' : 'Allow & Save Vendor'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={vendorDecisionIsPending}
+                          onClick={(event) => { event.stopPropagation(); if (vendorDecisionPending) return; setVendorDecisionPending(vendorAuthorization.invoiceId); void resolveVendorAuthorization(vendorAuthorization.invoiceId, 'deny').finally(() => setVendorDecisionPending(null)); }}
+                          className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider border border-[var(--sl-danger)] text-[var(--sl-danger)] disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Deny Vendor
+                        </button>
+                        {!canApproveVendor && <span className="text-[11px] text-[var(--sl-muted)]">Insufficient vendor name data; approval is disabled.</span>}
+                      </div>
+                    )}
+                    {!vendorAuthorization.reviewRequired && vendorAuthorization.status === 'identity_verified_match' && (
+                      <p className="text-[11px] font-semibold text-[var(--sl-ok)]">Identity is in approved vendor memory. Bank and payment checks remain separate.</p>
+                    )}
+                    {!vendorAuthorization.reviewRequired && vendorAuthorization.status === 'denied' && (
+                      <p className="text-[11px] font-semibold text-[var(--sl-danger)]">Reviewer denied this vendor. It was not saved to vendor memory.</p>
+                    )}
+                  </div>
+                )}
+
                 {stage.id === '06_VENDOR_COMPARE' && stage.subDetails?.vendorCheck && (
                   <div className="space-y-1.5">
                     <div className="flex justify-between p-2 border border-[var(--sl-line)] bg-[var(--sl-paper)]">
@@ -331,11 +389,13 @@ export const PipelineTimeline: React.FC = () => {
                   </div>
                 )}
 
-                {stage.id === '07_ACTION_GATE' && stage.subDetails?.actionGate && (
+                {stage.id === '06_VENDOR_COMPARE' && stage.subDetails?.actionGate && (
                   <div className="p-2.5 border border-[var(--sl-line)] bg-[var(--sl-paper)] space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className={`font-bold uppercase tracking-wider ${stage.subDetails.actionGate.branch === 'MATCH_ALLOW' ? 'text-[var(--sl-ok)]' : stage.subDetails.actionGate.branch === 'REVIEW_REQUIRED' || stage.subDetails.actionGate.branch === 'MISMATCH_HOLD' ? 'text-[var(--sl-accent)]' : 'text-[var(--sl-danger)]'}`}>
-                        {stage.subDetails.actionGate.branch === 'MATCH_ALLOW'
+                      <span className={`font-bold uppercase tracking-wider ${stage.subDetails.actionGate.branch === 'MATCH_ALLOW' || stage.subDetails.actionGate.branch === 'EXCEPTION_ALLOW' ? 'text-[var(--sl-ok)]' : stage.subDetails.actionGate.branch === 'REVIEW_REQUIRED' || stage.subDetails.actionGate.branch === 'MISMATCH_HOLD' ? 'text-[var(--sl-accent)]' : 'text-[var(--sl-danger)]'}`}>
+                        {stage.subDetails.actionGate.branch === 'EXCEPTION_ALLOW'
+                          ? 'HUMAN EXCEPTION ALLOWED'
+                          : stage.subDetails.actionGate.branch === 'MATCH_ALLOW'
                           ? 'MATCH → ALLOW'
                           : stage.subDetails.actionGate.branch === 'MISMATCH_HOLD'
                           ? 'MISMATCH → HOLD'
@@ -351,7 +411,7 @@ export const PipelineTimeline: React.FC = () => {
                   </div>
                 )}
 
-                {stage.id === '08_CONTINUATION' && stage.subDetails?.continuation && (
+                {stage.id === '07_CONTINUATION' && stage.subDetails?.continuation && (
                   <div className="border border-[var(--sl-line)] bg-[var(--sl-paper)] p-3 space-y-2">
                     <p><strong>Agent status:</strong> {stage.subDetails.continuation.agentStatus}</p>
                     <p><strong>Summary:</strong> {stage.subDetails.continuation.summary}</p>

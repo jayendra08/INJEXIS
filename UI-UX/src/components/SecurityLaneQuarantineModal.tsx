@@ -1,11 +1,20 @@
 import React, { useEffect } from 'react';
 import { ShieldAlert, ShieldCheck, X, Lock } from 'lucide-react';
 import { useHermesStore } from '../store/useHermesStore';
+import { useShallow } from 'zustand/react/shallow';
 import { SCENARIOS } from '../data/mockScenarios';
 
 export const SecurityLaneQuarantineModal: React.FC = () => {
-  const { quarantineViewerOpen, setQuarantineViewerOpen, activeScenarioId, stages, detectorBypass } =
-    useHermesStore();
+  const { quarantineViewerOpen, setQuarantineViewerOpen, activeScenarioId, stages, detectorBypass, scenarioReviewDecision, recordScenarioReviewDecision } =
+    useHermesStore(useShallow((state) => ({
+      quarantineViewerOpen: state.quarantineViewerOpen,
+      setQuarantineViewerOpen: state.setQuarantineViewerOpen,
+      activeScenarioId: state.activeScenarioId,
+      stages: state.stages,
+      detectorBypass: state.detectorBypass,
+      scenarioReviewDecision: state.scenarioReviewDecision,
+      recordScenarioReviewDecision: state.recordScenarioReviewDecision,
+    })));
 
   useEffect(() => {
     if (quarantineViewerOpen) {
@@ -110,7 +119,14 @@ export const SecurityLaneQuarantineModal: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-[var(--sl-cell)] px-6 py-3 border-t border-[var(--sl-line)] flex justify-end">
+        <div className="bg-[var(--sl-cell)] px-6 py-3 border-t border-[var(--sl-line)] flex flex-wrap items-center justify-between gap-3">
+          {isQuarantined ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {scenarioReviewDecision && <span className="text-[11px] text-[var(--sl-muted)]">Decision: {scenarioReviewDecision === 'deny' ? 'Denied - remains quarantined' : 'Allowed for manual review only'}</span>}
+              <button type="button" onClick={() => recordScenarioReviewDecision('allow_manual_review')} disabled={scenarioReviewDecision === 'allow_manual_review'} className="sl-ghost !py-1 !px-3 disabled:opacity-50">Allow for manual review</button>
+              <button type="button" onClick={() => recordScenarioReviewDecision('deny')} disabled={scenarioReviewDecision === 'deny'} className="sl-ghost !py-1 !px-3 border-[var(--sl-danger)] text-[var(--sl-danger)] disabled:opacity-50">Deny</button>
+            </div>
+          ) : <span />}
           <button onClick={() => setQuarantineViewerOpen(false)} className="sl-ghost">
             Close
           </button>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Play, Mail } from 'lucide-react';
 import { useHermesStore } from '../store/useHermesStore';
+import { useShallow } from 'zustand/react/shallow';
 import { useHideOnScroll } from '../hooks/useNocturnaScroll';
 
 export type NavTab = 'pipeline' | 'quarantine' | 'vendors' | 'audit';
@@ -30,7 +31,15 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     stages,
     drafts,
     connectedEmail,
-  } = useHermesStore();
+  } = useHermesStore(useShallow((state) => ({
+    isRunning: state.isRunning,
+    runFullPipeline: state.runFullPipeline,
+    isPausedForApproval: state.isPausedForApproval,
+    activeDecisionCard: state.activeDecisionCard,
+    stages: state.stages,
+    drafts: state.drafts,
+    connectedEmail: state.connectedEmail,
+  })));
 
   const isQuarantined = stages.some(
     (s) => s.id === '04_SECURITY_LANE' && s.subDetails?.policyRouter?.decision === 'QUARANTINE_ATTACHMENT'
@@ -40,7 +49,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   const tabs: { id: NavTab; label: string; badge?: string | number; alert?: boolean }[] = [
     { id: 'pipeline', label: 'Pipeline', badge: hasPendingDecision ? 'HOLD' : undefined, alert: hasPendingDecision },
     { id: 'quarantine', label: 'Quarantine', badge: isQuarantined ? '!' : undefined, alert: isQuarantined },
-    { id: 'vendors', label: 'Vendors', badge: 3 },
+    { id: 'vendors', label: 'Vendors' },
     { id: 'audit', label: 'Drafts & Audit', badge: drafts.length || undefined },
   ];
 

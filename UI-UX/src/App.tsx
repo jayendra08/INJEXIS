@@ -4,6 +4,7 @@ import { motion, useScroll, useTransform } from 'motion/react';
 import { DashboardTopbar, NavTab } from './components/DashboardTopbar';
 import { MetricsCards } from './components/MetricsCards';
 import { PipelineTimeline } from './components/PipelineTimeline';
+import { GmailAutomationBridge } from './components/GmailAutomationBridge';
 import { DecisionCardModal } from './components/DecisionCardModal';
 import { SecurityLaneQuarantineModal } from './components/SecurityLaneQuarantineModal';
 import { EmailConnectModal } from './components/EmailConnectModal';
@@ -14,16 +15,26 @@ import { DraftsTable } from './components/DraftsTable';
 import { AuditTrailPanel } from './components/AuditTrailPanel';
 import { NocturnaStar } from './components/NocturnaStar';
 import { useHermesStore } from './store/useHermesStore';
-import { useSmoothWheel } from './hooks/useNocturnaScroll';
+import { useShallow } from 'zustand/react/shallow';
 import { SCENARIOS } from './data/mockScenarios';
-import { ArrowUpRight, Play, RotateCcw, Sliders } from 'lucide-react';
+import { ArrowUpRight, Play } from 'lucide-react';
 
 export const App: React.FC = () => {
   const {
     activeScenarioId, connectedEmail, gmailInvoices, selectedGmailInvoiceId,
     refreshGmailConnection, loadGmailInvoices, isRunning, isPausedForApproval,
-    runFullPipeline, detectorBypass, toggleDetectorBypass, resetPipeline,
-  } = useHermesStore();
+    runFullPipeline,
+  } = useHermesStore(useShallow((state) => ({
+    activeScenarioId: state.activeScenarioId,
+    connectedEmail: state.connectedEmail,
+    gmailInvoices: state.gmailInvoices,
+    selectedGmailInvoiceId: state.selectedGmailInvoiceId,
+    refreshGmailConnection: state.refreshGmailConnection,
+    loadGmailInvoices: state.loadGmailInvoices,
+    isRunning: state.isRunning,
+    isPausedForApproval: state.isPausedForApproval,
+    runFullPipeline: state.runFullPipeline,
+  })));
     const [activeTab, setActiveTab] = useState<NavTab>('pipeline');
   // Scroll to the appropriate section when tab changes (excluding pipeline tab)
   useEffect(() => {
@@ -45,7 +56,6 @@ export const App: React.FC = () => {
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
 
-  useSmoothWheel();
   const { scrollYProgress } = useScroll();
   const railProgressHeight = useTransform(scrollYProgress, [0, 1], ['0%', '100%']);
   const scrollStarRotate = useTransform(scrollYProgress, [0, 1], [0, 360]);
@@ -121,6 +131,7 @@ export const App: React.FC = () => {
       </aside>
 
       <Toaster position="bottom-right" richColors theme={theme} />
+      <GmailAutomationBridge />
 
       {/* Main Ruled Ledger Container */}
       <div className="flex-1 min-w-0 min-h-screen flex flex-col relative z-10">
@@ -242,31 +253,8 @@ export const App: React.FC = () => {
                         <span className="block font-[760]">Harness</span>
                       </h2>
                       <p className="text-xs text-[var(--sl-soft)] leading-relaxed pt-1">
-                        Eight deterministic checkpoints inspect, isolate, and verify every invoice before a payment draft is permitted. Click any row to inspect telemetry.
+                        Seven deterministic checkpoints inspect, isolate, and verify every invoice before a payment draft is permitted. Click any row to inspect telemetry.
                       </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-[var(--sl-line)]">
-                      <button
-                        onClick={toggleDetectorBypass}
-                        className={`px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.09em] border flex items-center gap-1.5 transition-colors ${
-                          detectorBypass
-                            ? 'bg-[var(--sl-accent)] text-[#101014] border-[var(--sl-accent)]'
-                            : 'bg-[var(--sl-paper)] text-[var(--sl-soft)] border-[var(--sl-line)] hover:text-[var(--sl-ink)]'
-                        }`}
-                      >
-                        <Sliders className="w-3.5 h-3.5" />
-                        <span>Bypass: {detectorBypass ? 'ON' : 'OFF'}</span>
-                      </button>
-
-                      <button
-                        onClick={resetPipeline}
-                        disabled={isRunning}
-                        className="px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.09em] border border-[var(--sl-line)] bg-[var(--sl-paper)] text-[var(--sl-soft)] hover:text-[var(--sl-ink)] flex items-center gap-1.5 disabled:opacity-40"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Reset</span>
-                      </button>
                     </div>
 
                     <div className="p-4 border border-[var(--sl-line)] bg-[var(--sl-paper)] text-xs text-[var(--sl-soft)] space-y-1">

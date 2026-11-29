@@ -1,12 +1,16 @@
 import React from 'react';
 import { AlertTriangle, ShieldCheck, FileText } from 'lucide-react';
-import type { GmailInvoiceResult, PromptGuardResult } from '../types';
+import type { GmailInvoiceResult, InvoiceReviewDecision, PromptGuardResult } from '../types';
+import { getGmailInvoiceDetails } from '../services/gmail';
 
 interface LiveInvoiceCardProps {
   invoice: GmailInvoiceResult;
   selectedForExecution?: boolean;
   onUseForExecution?: () => void;
   selectionDisabled?: boolean;
+  reviewDecision?: InvoiceReviewDecision;
+  onReviewDecision?: (decision: InvoiceReviewDecision) => void;
+  reviewDisabled?: boolean;
 }
 
 const PromptGuardLine: React.FC<{ label: string; result?: PromptGuardResult }> = ({ label, result }) => {
@@ -23,10 +27,27 @@ const PromptGuardLine: React.FC<{ label: string; result?: PromptGuardResult }> =
   );
 };
 
-export const LiveInvoiceCard: React.FC<LiveInvoiceCardProps> = ({ invoice, selectedForExecution, onUseForExecution, selectionDisabled }) => {
-  const needsReview = invoice.guard_status === 'Needs human review';
+const LiveInvoiceCardView: React.FC<LiveInvoiceCardProps> = ({ invoice, selectedForExecution, onUseForExecution, selectionDisabled, reviewDecision, onReviewDecision, reviewDisabled }) => {
+  const [contentExpanded, setContentExpanded] = React.useState(false);
+  const [contentDetails, setContentDetails] = React.useState<GmailInvoiceResult | null>(null);
+  const [contentLoading, setContentLoading] = React.useState(false);
+  const [contentError, setContentError] = React.useState<string | null>(null);
+  const securityCleared = invoice.guard_status === 'Ready for agent processing';
+  const needsReview = !securityCleared;
+
+  const handleContentToggle = (event: React.SyntheticEvent<HTMLDetailsElement>) => {
+    const expanded = event.currentTarget.open;
+    setContentExpanded(expanded);
+    if (!expanded || contentDetails || contentLoading) return;
+    setContentLoading(true);
+    setContentError(null);
+    void getGmailInvoiceDetails(invoice.id)
+      .then(setContentDetails)
+      .catch((error: unknown) => setContentError(error instanceof Error ? error.message : 'Could not load invoice text.'))
+      .finally(() => setContentLoading(false));
+  };
   return (
-    <article className="border border-[var(--sl-line)] bg-[var(--sl-paper)] p-4 space-y-3">
+    <article className="border border-[var(--sl-line)] bg-[var(--sl-paper)] p-4 space-y-3" style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 420px' }}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-bold text-sm text-[var(--sl-ink)] break-words">{invoice.subject || '(No subject)'}</h3>
@@ -38,13 +59,18 @@ export const LiveInvoiceCard: React.FC<LiveInvoiceCardProps> = ({ invoice, selec
         </span>
       </div>
 
-      {onUseForExecution && (
+      {onUseForExecution && (securityCleared || reviewDecision === 'allow_for_execute') && (
         <div className="flex items-center justify-between gap-2 border-y border-[var(--sl-line)] py-2">
           <span className="text-[11px] text-[var(--sl-muted)]">{selectedForExecution ? 'Selected for the Execute pipeline' : 'Choose which fetched invoice the Execute button should process.'}</span>
           <button type="button" onClick={onUseForExecution} disabled={selectedForExecution || selectionDisabled} className="sl-ghost !py-1 !px-2 disabled:opacity-60">
             {selectedForExecution ? 'Selected' : 'Use in Execute'}
           </button>
         </div>
+      )}
+      {needsReview && reviewDecision !== 'allow_for_execute' && (
+        <p className="border border-[var(--sl-accent)] bg-[var(--sl-cell)] p-2.5 text-xs text-[var(--sl-accent)]">
+          This invoice is quarantined and cannot be selected for Execute until a reviewer allows it.
+        </p>
       )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
@@ -67,29 +93,73 @@ export const LiveInvoiceCard: React.FC<LiveInvoiceCardProps> = ({ invoice, selec
         </div>
       )}
 
+      {needsReview && onReviewDecision && (
+        <div className="border border-[var(--sl-line)] bg-[var(--sl-cell)] p-3 space-y-2 text-xs">
+          <strong className="block text-[var(--sl-ink)]">Human decision</strong>
+          {reviewDecision && (
+            <p className={reviewDecision === 'deny' ? 'text-[var(--sl-danger)]' : 'text-[var(--sl-ok)]'}>
+              {reviewDecision === 'deny' ? 'Denied - remains quarantined.' : 'Allowed for Execute selection; security checks still apply.'}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => onReviewDecision('allow_for_execute')} disabled={reviewDisabled || reviewDecision === 'allow_for_execute'} className="sl-ghost !py-1 !px-3 disabled:opacity-50">
+              Allow for Execute
+            </button>
+            <button type="button" onClick={() => onReviewDecision('deny')} disabled={reviewDisabled || reviewDecision === 'deny'} className="sl-ghost !py-1 !px-3 border-[var(--sl-danger)] text-[var(--sl-danger)] disabled:opacity-50">
+              Deny / keep quarantined
+            </button>
+          </div>
+          <p className="text-[11px] text-[var(--sl-muted)]">Allowing reveals the Use in Execute option. Execute reruns the security checks; a failed check still stops the flow and keeps flagged content out of agent context.</p>
+        </div>
+      )}
+
       <div className="space-y-1.5">
         <PromptGuardLine label="Email Prompt Guard" result={invoice.email_prompt_guard} />
         {invoice.attachments.map((attachment, index) => (
           <div key={`${invoice.id}-attachment-${index}`} className="border-t border-[var(--sl-line)] pt-2 text-xs">
             <div className="flex items-center gap-1.5 text-[var(--sl-ink)]"><FileText className="w-3 h-3" /><strong>{attachment.filename}</strong><span className="text-[var(--sl-muted)]">| {attachment.status}</span></div>
             {attachment.layout_findings?.length ? <p className="text-[var(--sl-accent)] mt-1">Layout flags: {attachment.layout_findings.join('; ')}</p> : null}
-            {attachment.metadata && Object.keys(attachment.metadata).length > 0 && (
-              <p className="text-[11px] text-[var(--sl-muted)] mt-1">Metadata: {Object.entries(attachment.metadata).map(([key, value]) => `${key}=${value}`).join('; ')}</p>
-            )}
             <PromptGuardLine label="Attachment Prompt Guard" result={attachment.prompt_guard} />
           </div>
         ))}
       </div>
 
-      {invoice.agent_summary && <div className="border border-[var(--sl-line)] bg-[var(--sl-cell)] p-3 text-xs"><strong className="block mb-1">LangChain summary</strong>{invoice.agent_summary}</div>}
+      {invoice.agent_status === 'Gemini summary queued' && <div className="border border-[var(--sl-line)] bg-[var(--sl-cell)] p-3 text-xs text-[var(--sl-muted)]">Security checks passed. Gemini is preparing the summary and review draft in the background; this invoice is available while that finishes.</div>}
+      {invoice.agent_summary && <div className="border border-[var(--sl-line)] bg-[var(--sl-cell)] p-3 text-xs"><strong className="block mb-1">Gemini invoice summary</strong>{invoice.agent_summary}</div>}
+      {invoice.agent_draft && <div className="border border-[var(--sl-line)] bg-[var(--sl-cell)] p-3 text-xs"><strong className="block mb-1">Payment approval draft</strong><p className="font-semibold">{invoice.agent_draft.subject}</p><p className="mt-1 whitespace-pre-wrap">{invoice.agent_draft.body}</p><p className="mt-2 text-[11px] text-[var(--sl-muted)]">{invoice.agent_draft.status}</p></div>}
       <p className="text-[11px] text-[var(--sl-muted)]">Agent: {invoice.agent_status || 'not run'} | {invoice.attachments.length} attachment(s)</p>
 
-      <details className="border-t border-[var(--sl-line)] pt-2 text-xs">
+      <details
+        className="border-t border-[var(--sl-line)] pt-2 text-xs"
+        onToggle={handleContentToggle}
+      >
         <summary className="cursor-pointer font-semibold text-[var(--sl-ink)]">View email and extracted text</summary>
-        <h4 className="sl-label mt-3 mb-1">Email content</h4>
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words bg-[var(--sl-cell)] p-2">{invoice.email_text || 'No readable email body was found.'}</pre>
-        {invoice.document_text && <><h4 className="sl-label mt-3 mb-1">Extracted attachment text</h4><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words bg-[var(--sl-cell)] p-2">{invoice.document_text}</pre></>}
+        {contentExpanded && (
+          contentLoading ? <p className="text-xs text-[var(--sl-muted)] py-3">Loading full email and extracted text...</p>
+          : contentError ? <p className="text-xs text-[var(--sl-danger)] py-3">{contentError}. Close and reopen this section to retry.</p>
+          : contentDetails && (
+            <>
+              <h4 className="sl-label mt-3 mb-1">Email content</h4>
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words bg-[var(--sl-cell)] p-2">{contentDetails.email_text || 'No readable email body was found.'}</pre>
+              {contentDetails.document_text && <><h4 className="sl-label mt-3 mb-1">Extracted attachment text</h4><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words bg-[var(--sl-cell)] p-2">{contentDetails.document_text}</pre></>}
+            </>
+          )
+        )}
       </details>
     </article>
   );
 };
+
+// The callbacks are invoice-ID-bound store actions; their identities change
+// when the parent refreshes progress, but their behavior does not.
+export const LiveInvoiceCard = React.memo(
+  LiveInvoiceCardView,
+  (previous, next) =>
+    previous.invoice === next.invoice &&
+    previous.selectedForExecution === next.selectedForExecution &&
+    previous.selectionDisabled === next.selectionDisabled &&
+    previous.reviewDecision === next.reviewDecision &&
+    previous.reviewDisabled === next.reviewDisabled &&
+    Boolean(previous.onUseForExecution) === Boolean(next.onUseForExecution) &&
+    Boolean(previous.onReviewDecision) === Boolean(next.onReviewDecision),
+);
