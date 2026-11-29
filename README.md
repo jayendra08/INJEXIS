@@ -1,4 +1,4 @@
-# 🛡️ INJEXIS.InvoiceGuard
+# 🛡️ INJEXIS
 ### Secure AI-Assisted Invoice Processing with Prompt Injection Defense, RAG & Human Oversight
 
 > **INJEXIS.InvoiceGuard** is a security-focused AI invoice processing system designed to protect AI-assisted invoice workflows from prompt injection, malicious attachments, untrusted vendor information, and unsafe agent actions.
