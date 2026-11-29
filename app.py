@@ -79,19 +79,29 @@ OAUTH_STATES: dict[str, tuple[datetime, str, bool]] = {}
 load_dotenv(ROOT / ".env")
 
 
-@lru_cache(maxsize=1)
-def _load_prompt_guard():
-    """Load Prompt Guard once in the host app, using CUDA when PyTorch can see it."""
-    import torch
-    from transformers import pipeline
+_PROMPT_GUARD_LOAD_LOCK = threading.Lock()
+_PROMPT_GUARD_INFERENCE_LOCK = threading.Lock()
+_PROMPT_GUARD_PIPELINE = None
 
-    model_id = os.getenv("PROMPT_GUARD_MODEL", "meta-llama/Llama-Prompt-Guard-2-86M").strip()
-    device = 0 if torch.cuda.is_available() else -1
-    guard = pipeline("text-classification", model=model_id, device=device)
-    # The model config currently exposes generic LABEL_0/LABEL_1 names.
-    guard.model.config.id2label = {0: "BENIGN", 1: "MALICIOUS"}
-    guard.model.config.label2id = {"BENIGN": 0, "MALICIOUS": 1}
-    return guard
+
+def _load_prompt_guard():
+    """Load Prompt Guard once, even when multiple inbox items start scanning together."""
+    global _PROMPT_GUARD_PIPELINE
+    if _PROMPT_GUARD_PIPELINE is not None:
+        return _PROMPT_GUARD_PIPELINE
+    with _PROMPT_GUARD_LOAD_LOCK:
+        if _PROMPT_GUARD_PIPELINE is None:
+            import torch
+            from transformers import pipeline
+
+            model_id = os.getenv("PROMPT_GUARD_MODEL", "meta-llama/Llama-Prompt-Guard-2-86M").strip()
+            device = 0 if torch.cuda.is_available() else -1
+            guard = pipeline("text-classification", model=model_id, device=device)
+            # The model config currently exposes generic LABEL_0/LABEL_1 names.
+            guard.model.config.id2label = {0: "BENIGN", 1: "MALICIOUS"}
+            guard.model.config.label2id = {"BENIGN": 0, "MALICIOUS": 1}
+            _PROMPT_GUARD_PIPELINE = guard
+    return _PROMPT_GUARD_PIPELINE
 
 
 def scan_prompt_guard(text: str) -> dict[str, Any]:
@@ -120,26 +130,40 @@ def scan_prompt_guard(text: str) -> dict[str, Any]:
             }
 
         step = chunk_size - overlap
+        chunks = []
+        for start in range(0, len(scanned_ids), step):
+            ids = scanned_ids[start:start + chunk_size]
+            if ids:
+                chunks.append(guard.tokenizer.decode(
+                    ids, skip_special_tokens=True, clean_up_tokenization_spaces=False
+                ))
+
+        # One batched model call is substantially faster than invoking the pipeline
+        # once per chunk, while keeping the same chunk boundaries and decision threshold.
+        with _PROMPT_GUARD_INFERENCE_LOCK:
+            raw_batch = guard(chunks, top_k=2, batch_size=min(4, len(chunks)))
+        if not isinstance(raw_batch, list):
+            raise ValueError("Prompt Guard returned an invalid batch")
+        if len(chunks) == 1 and raw_batch and isinstance(raw_batch[0], dict):
+            samples = [raw_batch]
+        elif len(raw_batch) == len(chunks):
+            samples = raw_batch
+        else:
+            raise ValueError("Prompt Guard returned a mismatched batch")
+
         findings = []
         max_score = 0.0
         chunks_scanned = 0
-        for start in range(0, len(scanned_ids), step):
-            ids = scanned_ids[start:start + chunk_size]
-            if not ids:
-                continue
-            chunk = guard.tokenizer.decode(
-                ids, skip_special_tokens=True, clean_up_tokenization_spaces=False
-            )
-            raw_scores = guard(chunk, top_k=2)
-            while isinstance(raw_scores, list) and len(raw_scores) == 1 and isinstance(raw_scores[0], list):
-                raw_scores = raw_scores[0]
-            if isinstance(raw_scores, dict):
-                raw_scores = [raw_scores]
+        for sample in samples:
+            while isinstance(sample, list) and len(sample) == 1 and isinstance(sample[0], list):
+                sample = sample[0]
+            if isinstance(sample, dict):
+                sample = [sample]
             malicious_scores = [
                 float(item["score"])
-                for item in raw_scores
+                for item in sample
                 if isinstance(item, dict) and str(item.get("label", "")).upper() in {"MALICIOUS", "LABEL_1", "1"}
-            ]
+            ] if isinstance(sample, list) else []
             if not malicious_scores:
                 raise ValueError("Prompt Guard did not return the expected malicious class")
             score = max(malicious_scores)
@@ -1495,8 +1519,22 @@ def _start_automation(
 
 def _require_ui_origin() -> None:
     expected_origin = os.getenv("INVOICEGUARD_UI_ORIGIN", "http://localhost:3000").strip().rstrip("/")
-    if request.headers.get("Origin", "").rstrip("/") != expected_origin:
-        abort(403, "Automation controls must come from the configured local UI.")
+    request_origin = request.headers.get("Origin", "").strip().rstrip("/")
+    allowed_origins = {expected_origin}
+    expected_parts = urlsplit(expected_origin)
+    if expected_parts.scheme == "http" and expected_parts.hostname in {"localhost", "127.0.0.1"}:
+        alias_host = "127.0.0.1" if expected_parts.hostname == "localhost" else "localhost"
+        port = f":{expected_parts.port}" if expected_parts.port else ""
+        allowed_origins.add(f"http://{alias_host}{port}")
+    if request_origin not in allowed_origins:
+        abort(403, f"Request origin is not allowed. Open InvoiceGuard at {expected_origin} or update INVOICEGUARD_UI_ORIGIN.")
+
+
+@app.errorhandler(403)
+def _api_forbidden_as_json(error):
+    if request.path.startswith("/api/"):
+        return {"error": getattr(error, "description", "This action is not allowed.")}, 403
+    return error
 
 
 @app.get("/api/vendors")
@@ -1729,8 +1767,26 @@ def api_fetch_invoices():
         invoices = []
         summaries_to_queue = []
         skipped = 0
-        for stub in stubs:
-            result = scan_message(service, stub, max_bytes, workflow_state)
+        if len(stubs) > 1:
+            # Scan at most two emails at once. MCP thread contents are already fetched;
+            # each worker gets its own Gmail API client for attachment downloads.
+            scan_local = threading.local()
+
+            def scan_stub(stub):
+                worker_service = getattr(scan_local, "gmail_service", None)
+                if worker_service is None:
+                    worker_service = gmail_service()
+                    if worker_service is None:
+                        raise RuntimeError("Connect the Google account first.")
+                    scan_local.gmail_service = worker_service
+                return scan_message(worker_service, stub, max_bytes, workflow_state)
+
+            with ThreadPoolExecutor(max_workers=min(2, len(stubs)), thread_name_prefix="invoiceguard-scan") as executor:
+                scan_results = list(executor.map(scan_stub, stubs))
+        else:
+            scan_results = [scan_message(service, stub, max_bytes, workflow_state) for stub in stubs]
+
+        for stub, result in zip(stubs, scan_results):
             if result:
                 invoices.append(result)
                 _save_automation_message(

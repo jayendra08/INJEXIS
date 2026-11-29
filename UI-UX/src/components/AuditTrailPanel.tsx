@@ -29,8 +29,8 @@ export const AuditTrailPanel: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <span className="sl-sq" />
           <h3 className="font-display text-lg tracking-[-0.02em] text-[var(--sl-ink)]">
-            <span className="font-[280]">Cryptographic </span>
-            <span className="font-[600]">Audit Stream</span>
+            <span className="font-[280]">Audit </span>
+            <span className="font-[600]">Logging</span>
           </h3>
         </div>
         <span className="sl-label">Append-Only • {auditLogs.length}</span>

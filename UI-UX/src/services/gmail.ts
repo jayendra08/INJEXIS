@@ -103,13 +103,20 @@ export async function submitVendorDecision(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ invoice_id: invoiceId, decision }),
   });
-  const data = await response.json() as {
+  const responseText = await response.text();
+  let data: {
     decision?: 'allowed' | 'denied';
     stored?: boolean;
     vendor?: { id: string; name: string };
     error?: string;
   };
-  if (!response.ok || !data.decision) throw new Error(data.error || 'Could not save the vendor decision.');
+  try {
+    data = JSON.parse(responseText) as typeof data;
+  } catch {
+    const detail = responseText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    throw new Error(detail || `Vendor decision failed (HTTP ${response.status}). Check that Flask is running and the UI origin matches INVOICEGUARD_UI_ORIGIN.`);
+  }
+  if (!response.ok || !data.decision) throw new Error(data.error || `Could not save the vendor decision (HTTP ${response.status}).`);
   return data as { decision: 'allowed' | 'denied'; stored: boolean; vendor?: { id: string; name: string } };
 }
 

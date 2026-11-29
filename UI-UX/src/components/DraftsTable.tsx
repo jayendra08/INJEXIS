@@ -10,15 +10,48 @@ export const DraftsTable: React.FC = () => {
   })));
   const [liveDrafts, setLiveDrafts] = useState<StoredInvoiceDraft[]>([]);
 
+  const invoiceRevision = gmailInvoices.map((invoice) => `${invoice.id}:${invoice.agent_status || ''}`).join('|');
+  const pendingSummaryIds = gmailInvoices
+    .filter((invoice) => invoice.agent_status === 'Gemini summary queued')
+    .map((invoice) => invoice.id);
+
   useEffect(() => {
     let active = true;
-    void getStoredInvoiceDrafts().then((savedDrafts) => {
-      if (active) setLiveDrafts(savedDrafts);
-    }).catch(() => {
-      if (active) setLiveDrafts([]);
-    });
-    return () => { active = false; };
-  }, [gmailInvoices]);
+    let timer: number | undefined;
+    let attempts = 0;
+
+    const refreshDrafts = async () => {
+      try {
+        const savedDrafts = await getStoredInvoiceDrafts();
+        if (!active) return;
+        savedDrafts.sort((left, right) => {
+          const leftTime = Date.parse(left.draft.created_at || left.received_at) || 0;
+          const rightTime = Date.parse(right.draft.created_at || right.received_at) || 0;
+          return rightTime - leftTime;
+        });
+        setLiveDrafts(savedDrafts);
+        attempts += 1;
+        const waitingForSummary = pendingSummaryIds.some(
+          (invoiceId) => !savedDrafts.some((draft) => draft.id === invoiceId),
+        );
+        if (waitingForSummary && attempts < 30) {
+          timer = window.setTimeout(() => { void refreshDrafts(); }, 2000);
+        }
+      } catch {
+        // Keep the last loaded drafts visible if a temporary refresh fails.
+        attempts += 1;
+        if (active && pendingSummaryIds.length > 0 && attempts < 30) {
+          timer = window.setTimeout(() => { void refreshDrafts(); }, 2000);
+        }
+      }
+    };
+
+    void refreshDrafts();
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [invoiceRevision]);
 
   return (
     <div className="p-5 space-y-3">
@@ -29,7 +62,11 @@ export const DraftsTable: React.FC = () => {
         </div>
         <p className="text-[11px] text-[var(--sl-muted)]">Created only after security checks pass. Draft text is shown for human review; no email is sent and no payment is made.</p>
         {liveDrafts.length === 0 ? (
-          <div className="py-5 text-center text-xs text-[var(--sl-muted)] border border-dashed border-[var(--sl-line)] bg-[var(--sl-cell)]">No saved invoice drafts yet. A draft appears here after a security-cleared invoice has a local review draft.</div>
+          <div className="py-5 text-center text-xs text-[var(--sl-muted)] border border-dashed border-[var(--sl-line)] bg-[var(--sl-cell)]">
+            {pendingSummaryIds.length > 0
+              ? 'The invoice passed security. Its summary draft is being generated and will appear here automatically.'
+              : 'No saved invoice drafts yet. A draft appears here after a security-cleared invoice has a local review draft.'}
+          </div>
         ) : (
           <div className="space-y-2">
             {liveDrafts.map((invoice) => (

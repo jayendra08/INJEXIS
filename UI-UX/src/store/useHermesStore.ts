@@ -808,12 +808,16 @@ export const useHermesStore = create<HermesState>((set, get) => ({
         if (!value || value === 'Not detected') return 'UNKNOWN' as const;
         return (liveInvoice.email_text || '').includes(value) ? 'EMAIL' as const : 'ATTACHMENT_DOC' as const;
       };
-      const processingPromise = processGmailInvoiceApi(liveInvoice.id)
-        .then((invoice) => ({ invoice, error: '' }))
-        .catch((error: unknown) => ({
-          invoice: null as GmailInvoiceResult | null,
-          error: error instanceof Error ? error.message : 'Selected invoice processing failed.',
-        }));
+      const needsFreshSecurityScan = liveInvoice.guard_status !== 'Ready for agent processing'
+        || initialState.reviewDecisions[liveInvoice.id] === 'allow_for_execute';
+      const processingPromise = needsFreshSecurityScan
+        ? processGmailInvoiceApi(liveInvoice.id)
+          .then((invoice) => ({ invoice, error: '' }))
+          .catch((error: unknown) => ({
+            invoice: null as GmailInvoiceResult | null,
+            error: error instanceof Error ? error.message : 'Selected invoice processing failed.',
+          }))
+        : Promise.resolve({ invoice: liveInvoice, error: '' });
 
       set((state) => ({
         isRunning: true,
@@ -826,7 +830,9 @@ export const useHermesStore = create<HermesState>((set, get) => ({
           lastLatencyMs: 0,
         },
       }));
-      toast.info('Execute started: re-running the selected Gmail invoice through the backend security pipeline.');
+      toast.info(needsFreshSecurityScan
+        ? 'Execute started: running a fresh security scan before continuing.'
+        : "Execute started: using the invoice's completed security scan.");
 
       for (let i = 0; i < liveStages.length; i++) {
         set({ currentRunningIndex: i });
@@ -834,11 +840,13 @@ export const useHermesStore = create<HermesState>((set, get) => ({
         if (liveStages[i].id === '04_SECURITY_LANE') {
           liveStages[i] = {
             ...liveStages[i],
-            description: 'Waiting for the fresh backend parser, layout, Prompt Guard, and policy results.',
+            description: needsFreshSecurityScan
+              ? 'Waiting for a fresh parser, layout, Prompt Guard, and policy scan.'
+              : 'Reviewing the completed parser, layout, Prompt Guard, and policy results.',
           };
         }
         set({ stages: [...liveStages] });
-        await delay(380);
+        await delay(150);
 
         const stage = liveStages[i];
         if (stage.id === '01_TASK') {
@@ -1035,7 +1043,7 @@ export const useHermesStore = create<HermesState>((set, get) => ({
         }
 
         set({ stages: [...liveStages] });
-        await delay(220);
+        await delay(90);
 
         if (stage.id === '06_VENDOR_COMPARE' && liveStages[i].subDetails?.vendorAuthorization?.reviewRequired) {
           set({ isRunning: false, isPausedForApproval: true, currentRunningIndex: -1 });
