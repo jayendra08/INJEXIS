@@ -591,7 +591,3 @@ Its security mechanisms are intended to reduce risk, not guarantee protection ag
 
 Human review remains essential.
 
----
-```
-
-I can also turn this into a **more polished, hackathon-style README with badges, a visual architecture banner, a table of contents, and a more professional GitHub landing page design**.
