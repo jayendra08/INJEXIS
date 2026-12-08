@@ -442,7 +442,7 @@ INJEXIS.InvoiceGuard/
 └── LICENSE
 ```
 
-*The directory structure above is a suggested organization and may differ from the actual repository.*
+
 
 ---
 
