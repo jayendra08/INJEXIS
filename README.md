@@ -542,7 +542,7 @@ Prompt injection detection is probabilistic and should not be treated as a guara
 
 ## 🚧 Project Status
 
-**Status: Development / Hackathon Prototype**
+**Status: Development
 
 INJEXIS.InvoiceGuard is designed as a security-focused prototype for exploring safe AI-assisted invoice processing.
 
