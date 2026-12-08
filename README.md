@@ -372,7 +372,7 @@ The workflow prioritizes safe continuation, controlled processing, and human ove
 
 ## 🧰 Tech Stack
 
-> Update this section to reflect the exact libraries and components used in your implementation.
+
 
 | Category | Technology |
 |---|---|
